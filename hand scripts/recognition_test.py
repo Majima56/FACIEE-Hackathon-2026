@@ -14,7 +14,7 @@ from mediapipe.tasks.python import vision
 # CONFIGURATION
 # ==========================================
 
-MODEL_PATH = "../../Hackathon/2026/models/hands/gesture_recognizer.task"
+MODEL_PATH = "../../models/hands/gesture_recognizer.task"
 
 WIDTH = 640
 HEIGHT = 480
