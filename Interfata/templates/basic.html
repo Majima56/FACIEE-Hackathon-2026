@@ -1,0 +1,34 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hearth · Home readings</title>
+  <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='basic.css') }}">
+</head>
+<body>
+  <h1>Hearth · Home readings</h1>
+  {% if dashboard.demo %}<p class="notice"><strong>DEMO: all readings are simulated. No hardware connected.</strong></p>{% endif %}
+  <form action="/" method="get"><p><input type="hidden" name="view" value="basic"><input type="submit" value="Refresh readings"></p></form>
+  <p><strong>{{ 'Simulated sensors' if dashboard.demo else 'Arduino' }}:</strong> {{ dashboard.serial_label }} &nbsp; <strong>AI:</strong> {{ dashboard.vision_label }}</p>
+  <p>This page is a snapshot. Use Refresh readings to update it.</p>
+  <h2>Sensor readings</h2>
+  <table summary="Sensor readings, units, validity and time since last received">
+    <tr><th scope="col">Sensor</th><th scope="col">Reading</th><th scope="col">Status / age</th></tr>
+    {% for item in dashboard.sensor_cards %}
+    <tr><th scope="row">{{ item.title }}</th><td><strong>{{ item.value }}</strong> {{ item.unit }}</td><td>{{ item.status_label }}<br>{{ item.age }}</td></tr>
+    {% endfor %}
+  </table>
+  <p>Gas is raw ADC (0–1023), not ppm. PIR and relay are last reported states. Relay is read only. RFID identifiers are hidden.</p>
+  <h2>AI observations</h2>
+  <table summary="Latest hand signals, possible fall indication and people count">
+    <tr><th scope="col">Feature</th><th scope="col">Reading</th><th scope="col">Status / age</th></tr>
+    {% for item in dashboard.vision_cards %}
+    <tr{{ ' class=attention' if item.attention else '' }}><th scope="row">{{ item.title }}</th><td><strong>{{ item.value }}</strong><br>{{ item.detail }}</td><td>{{ item.status_label }}<br>{{ item.age }}</td></tr>
+    {% endfor %}
+  </table>
+  <p>Source: {{ dashboard.vision_source }}. Fall indications are experimental; verify in person. Missing or stale data does not mean a person is safe.</p>
+  <p>Page snapshot (UTC): {{ dashboard.generated_at }}</p>
+  <p><a href="/?view=modern">Modern browser view</a></p>
+</body>
+</html>

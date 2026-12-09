@@ -1,82 +1,40 @@
-#!/usr/bin/env python3
-"""Server web pentru senzori Arduino (DHT11, PIR, gaz, RFID, releu)."""
-import threading, time
-from collections import deque
+"""Read-only HTTP application. Creating it never opens hardware or starts workers."""
+
 from flask import Flask, jsonify, render_template, request
 
-import serial
+from core.state import StateStore
+from Interfata.presentation import dashboard_view
 
-PORT = "/dev/ttyUSB0"    # sau /dev/ttyACM0 la Uno original
-BAUD = 9600
-PRAG_GAZ = 400
 
-app = Flask(__name__)
+def create_app(state=None):
+    app = Flask(__name__)
+    store = state if state is not None else StateStore()
+    app.extensions["state_store"] = store
 
-date = {}
-istoric_temp = deque(maxlen=60)
-ser = None
-ser_lock = threading.Lock()   # serialul e folosit și de citire, și de comenzi
+    @app.get("/")
+    def index():
+        view = request.args.get("view")
+        basic = view == "basic" or (view != "modern" and
+                                    "dillo" in request.user_agent.string.lower())
+        return render_template("basic.html" if basic else "index.html",
+                               dashboard=dashboard_view(store.snapshot()))
 
-def citeste_senzori():
-    global ser
-    while True:
-        try:
-            with serial.Serial(PORT, BAUD, timeout=2) as nou:
-                with ser_lock:
-                    ser = nou
-                while True:
-                    linie = nou.readline().decode("ascii", errors="ignore").strip()
-                    if not linie:
-                        continue
-                    for pereche in linie.split(";"):
-                        if ":" not in pereche:
-                            continue
-                        cheie, valoare = pereche.split(":", 1)
-                        date[cheie] = valoare
-                    if "temp" in date:
-                        try:
-                            istoric_temp.append(float(date["temp"]))
-                        except ValueError:
-                            pass
-        except (serial.SerialException, OSError):
-            with ser_lock:
-                ser = None
-            time.sleep(2)
+    @app.get("/api/state")
+    def api_state():
+        snapshot = store.snapshot()
+        return jsonify(**snapshot, presentation=dashboard_view(snapshot))
 
-def trimite_comanda(text):
-    with ser_lock:
-        if ser:
-            ser.write(f"{text}\n".encode())
+    @app.after_request
+    def response_headers(response):
+        response.headers["Cache-Control"] = "no-store"
+        response.vary.add("User-Agent")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "connect-src 'self'; img-src 'self'; object-src 'none'; "
+            "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        )
+        return response
 
-# --- API ---
-
-@app.route("/api/date")
-def api_date():
-    gaz = int(date.get("gaz", 0) or 0)
-    return jsonify({
-        "temp": date.get("temp"),
-        "hum": date.get("hum"),
-        "gaz": gaz,
-        "alarma_gaz": gaz > PRAG_GAZ,
-        "miscare": date.get("miscare") == "1",
-        "rfid": date.get("rfid"),
-        "releu": date.get("releu") == "1",
-        "istoric_temp": list(istoric_temp),
-        "conectat": ser is not None,
-    })
-
-@app.route("/api/releu", methods=["POST"])
-def api_releu():
-    noua = "0" if date.get("releu") == "1" else "1"
-    date["releu"] = noua
-    trimite_comanda(f"relay:{noua}")
-    return jsonify({"releu": noua == "1"})
-
-@app.route("/")
-def index():
-    return render_template("index.html")
-
-if __name__ == "__main__":
-    threading.Thread(target=citeste_senzori, daemon=True).start()
-    # 0.0.0.0 = accesibil din toată rețeaua, nu doar de pe Pi
-    app.run(host="0.0.0.0", port=5000)
+    return app

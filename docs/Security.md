@@ -62,3 +62,30 @@ Remaining gaps: validate event types, required fields, numeric ranges and binary
 - Loopback routing is not a strict destination-address/port allowlist: Pi-owned non-loopback addresses may route through `lo`; other local services, Unix sockets and local proxies remain accessible subject to their own permissions. Do not treat browser UI hiding or localhost origin as authentication. Backend must enforce authentication, authorization, CSRF protections as appropriate, validation and safe actuator behavior on every interface. Dillo cookies were disabled in observed startup logs; resolve session/auth compatibility before relying on cookies. Restrict exact app endpoint once selected (deferred).
 
 See [Kiosk.md](Kiosk.md) for reproduction and checks. No VPN identifiers, key paths or secrets are recorded here. Do not expose the diagnostic status monitor or final application publicly without an explicit deployment decision.
+
+## Dashboard scaffold boundary — 2026-12-09
+
+The new source scaffold is read only and binds to loopback by default. It does
+not implement authentication, authorize users, choose TLS or settle publication.
+Any caller who can reach the listener can read its displayed telemetry; changing
+`--host` is a deliberate development-access choice. Browser detection and the
+basic/modern override affect presentation only. The kiosk and firewall are
+unchanged. Complete the access model before production/remote publication.
+
+There are no relay/actuator or result-ingestion HTTP endpoints, no raw camera
+frames, no browser storage or persistence, and no remote assets. The cache keeps
+RFID scan presence, not UID contents. Jinja autoescaping and JS `textContent`
+handle display strings. Responses disable caching, vary on User-Agent, prohibit
+framing and restrict scripts/styles/connections to the same origin. Cookies and
+sessions are not used; Dillo authentication compatibility remains open.
+
+`core/telemetry.py` strictly validates recognized events, numeric ranges and binary
+flags before cache updates; rejects unknown/invalid events without refreshing
+freshness; tracks independent periodic sensor ages and explicit last-reported
+PIR/relay values. This protects the UI cache, not the USB protocol or the supplied
+reader's internal state, and does not resolve its parser-warning/logging behavior.
+Opening/reconnecting serial can reset Arduino and its firmware startup state;
+the serial worker is explicit opt-in. No application commands are sent. Vision
+results are bounded typed inputs with expiry, but no model reliability, fall
+safety or capture freshness guarantee is established. Tests and target limitations
+are recorded in Progress.md.

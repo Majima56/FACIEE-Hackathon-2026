@@ -94,3 +94,21 @@ Paths are placeholders; commands have not been executed on the Pi. The script ru
 ## Kiosk development handoff (2026-12-09)
 
 See [Kiosk.md](Kiosk.md) for the installed package versions, reproducible service and session configuration, security changes and benchmark methodology. `kiosk.service` starts at boot with `about:blank`; the existing diagnostic service at port 8765 is not the final application. Develop both presentation layers against shared backend logic, then choose the local endpoint and configure the session script with explicit approval. Test the actual page in Dillo, not only a workstation Chromium browser. Do not add a full desktop, JS runtime, broad privileges, new services or power settings merely to simplify development.
+
+## Dashboard scaffold development — 2026-12-09
+
+`requirements.txt` now declares the existing Flask dependency (`>=3.1,<4`) and
+pyserial (`3.5`). Use the existing uv-managed Python 3.12 environment; installation
+and run instructions are in [Interfata/README.md](../Interfata/README.md). No
+system Python changes or camera/AI dependencies are required. ARM64 Python 3.12
+binary-only resolution succeeded locally, including MarkupSafe; this is a package
+availability check, not target import/runtime validation. No compiled module is
+needed for this scaffold.
+
+The root `main.py` starts the development server and at most one data producer.
+Default mode does not open hardware. `--demo` is synthetic; `--serial-port` opens
+the specified device and may reset Arduino. Do not run competing serial readers
+or multiple web workers/reloaders that create producers. The original acquisition
+script remains independently runnable and unchanged. Stop with Ctrl+C. There are
+no service files or deployment changes. Unit/integration tests use unittest and a
+POSIX pseudo-terminal, with no physical sensors or camera.

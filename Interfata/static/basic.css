@@ -1,0 +1,11 @@
+/* Basic flow and table layout only; verify on the installed Dillo 3.0.5. */
+body { font-family: sans-serif; font-size: 16px; color: #152f35; background: #ffffff; margin: 12px; }
+h1 { font-size: 24px; color: #145d53; margin: 8px 0; }
+h2 { font-size: 20px; margin: 16px 0 8px; }
+p { margin: 8px 0; }
+a { color: #075e55; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #aebfc2; padding: 8px; text-align: left; vertical-align: middle; }
+th { background: #eaf3f1; }
+input { font-size: 20px; padding: 12px 24px; color: #ffffff; background: #145d53; }
+.notice, .attention td { background: #fff0cf; color: #623700; padding: 10px; }

@@ -273,7 +273,22 @@ Completed: lightweight stack installation, benchmarks accepted, dedicated user, 
 
 Pending for application implementation:
 
-- Build local Dillo-compatible and modern remote frontend against one shared backend; decide framework/URL/ports and authentication/authorization. Replace `about:blank` with the selected endpoint when ready. Decide refresh mechanism; test forms, touch targets, input handling, accessibility and status changes on target.
+- Validate the source scaffold described below on target; settle the deployed URL/port and authentication/authorization. Replace `about:blank` with the selected endpoint when ready. Automatic Dillo refresh remains open; test forms, touch targets, input handling, accessibility and status changes on target.
 - Preserve security controls; validate app access paths and test behavior with camera/sensor workloads when relevant. Confirm firewall/SSH persistence and IPv6 negative path when doing broader security verification.
 
 Explicitly deferred: display blanking and power management (leave defaults); synthetic refresh benchmark; further graphics memory optimization; cosmetic shutdown exit status; port-specific loopback filtering until application endpoint exists. Do not treat these as tasks to implement automatically during UI development.
+
+## UI source handoff — 2026-12-09
+
+A Dillo-selected basic view now exists in `Interfata/templates/basic.html`, sharing
+the Flask backend/cache with the modern dashboard. The development entrypoint is
+root `main.py`, default `127.0.0.1:5000`, with `/?view=basic` as an explicit preview
+URL. It uses basic external CSS, tables and an ordinary GET refresh form. The
+page identifies itself as a snapshot; there is no JavaScript or native timed
+refresh assumption. No application URL has been installed in `kiosk-session`.
+
+Physical Dillo 3.0.5 layout, actual touchscreen readability, touch refresh,
+concurrent CPU/RAM load and access controls still need target verification. A
+Chromium render with JavaScript disabled is not proof of Dillo compatibility.
+Keep the existing accepted infrastructure and deferred settings intact. Run and
+integration details are in [Interfata/README.md](../Interfata/README.md).

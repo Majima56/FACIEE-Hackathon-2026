@@ -16,11 +16,11 @@ Snapshot: 2026-12-09. Supplied Arduino/Python source review and user-reported ki
 | Python preparation | Verified at earlier point | 16/16 smoke tests before target-specific changes; not an end-to-end Pi 4 application test |
 | Python dependencies on Pi 4 | Partially verified | NumPy restored to 1.26.4, known metadata warning; full post-change import test pending |
 | Touchscreen / kiosk infrastructure | Verified / accepted | Dillo + Xorg + Matchbox, rootless kiosk account, automatic boot with blank page, touch moves cursor; idle CPU 0.00%, interactive avg 0.79%, sampled peak 1.55%, PSS 99.45 MiB |
-| Local and remote frontend | Decided direction / implementation pending | Separate basic local and modern remote views with shared backend; actual URL, auth and refresh mechanism open |
+| Local and remote frontend | Scaffold implemented / locally tested | Shared Flask state, responsive modern view and Dillo-selected basic view; manual basic refresh, modern polling; target rendering, deployment and auth pending |
 | Camera | Blocked | libcamera import later reported working, Picamera2 blocked by missing kms/pykms; capture unverified |
 | Arduino | Implemented in source | USB serial JSON firmware supplied; compilation, flashing and physical communication unverified |
 | Peripheral integration | Implemented in source / unverified hardware | DHT11, MQ-2, PIR, RC522 and relay code present; wiring, reads, calibration and safe behavior unverified |
-| Smart-home application | Partial source implementation | smart_home.py serial reader and RAM state; algorithms, UI and persistence pending |
+| Smart-home application | Source scaffold / locally tested | main.py, original smart_home_pi_v2.py adapter, validated RAM cache and read-only UI/API; live AI workers and hardware validation pending; no persistence |
 | Final web deployment | Open | Public web or VPN not selected |
 | Assistive features / security design | Open | User scenarios, access policy, data handling and threat model need definition |
 
@@ -29,7 +29,7 @@ Snapshot: 2026-12-09. Supplied Arduino/Python source review and user-reported ki
 This order preserves the prior hardware work and camera blocker, and reflects completed kiosk infrastructure. The user is moving interface development to an IDE with Codex. It is not a fixed implementation plan.
 
 1. Check actual target state (storage, runtime, current packages, network and firewall). Preserve working remote access.
-2. Implement the two frontend views with the shared backend. Test actual forms, navigation, accessibility and update behavior in Dillo on target; configure its application URL once selected. The graphical stack is already boot-tested. Do not repeat synthetic benchmarks or modify display power settings unless needed.
+2. Validate the implemented frontend scaffold on target. Test actual forms, navigation, accessibility and update behavior in Dillo; configure its application URL once selected. The graphical stack is already boot-tested. Do not repeat synthetic benchmarks or modify display power settings unless needed.
 3. Detect the Arduino and identify the Wi-Fi shield and kit revision. USB serial is implemented in supplied source. Verify device detection, firmware compilation/flashing and actual JSON exchange; see Architecture.
 4. Identify and safely validate peripherals individually. A prior suggested order was PIR, MQ-2, relay, DHT11, RFID, Wi-Fi shield; adjust to electrical safety, hardware availability and chosen use cases. Do not energize an unknown relay load.
 5. Resolve Picamera2 native dependencies in the intended environment; verify enumeration and actual frame capture. Do not assume the proposed optional DRM import change is applied.
@@ -47,4 +47,42 @@ Reviewed S4–S5. Python syntax checked locally with `py_compile`; this does not
 
 Completed: package installation; rootless Xorg session and startup script; dedicated locked/no-sudo kiosk account; persistent enabled service; start/stop/restart checks; user-confirmed blank Dillo page after reboot and touch cursor movement; native nftables UID restriction, local HTTP 200 and external IPv4 rejection; Dropbear group allowlist, new dietpi SSH access and kiosk denial. Performance accepted by user. See [Kiosk.md](Kiosk.md) for exact configuration and results.
 
-Remaining for UI development: implement local and remote views, agree on application URL/port and auth model, implement an appropriate dashboard refresh mechanism and configure kiosk to use the actual local endpoint. Verify forms and accessibility on physical display and integration with sensor/vision workers. Deferred: display blanking/power, synthetic repeated-refresh benchmark, further memory optimization, cosmetic stop error and port-specific loopback policy. Actual concurrent workload measurements and explicit IPv6 negative checks are not yet recorded. No new application implementation or live device changes were made by the documentation update.
+Remaining at that kiosk handoff: implement local and remote views, agree on application URL/port and auth model, implement an appropriate dashboard refresh mechanism and configure kiosk to use the actual local endpoint. The later dashboard handoff below records source implementation progress. Verify forms and accessibility on physical display and integration with sensor/vision workers. Deferred: display blanking/power, synthetic repeated-refresh benchmark, further memory optimization, cosmetic stop error and port-specific loopback policy. Actual concurrent workload measurements and explicit IPv6 negative checks are not yet recorded. No application implementation or live device changes were made by that earlier documentation update.
+
+## Dashboard scaffold handoff — 2026-12-09
+
+Implemented in source: root `main.py` orchestration; existing Flask UI refactored
+into an app factory with shared cached state; modern responsive dashboard and
+User-Agent-selected basic Dillo view; configurable loopback port 5000; opt-in
+original `smart_home_pi_v2.py` reader at 115200 baud with reconnect; strict cache
+validation, per-reading freshness and disconnect/error states; typed hooks for
+hands, possible falls and people counts; explicit synthetic demo. The original
+acquisition file and firmware are unchanged. No actuation, persistence, services,
+kiosk URL, firewall/SSH changes or camera/model integration were made.
+
+Executed on the development workstation, not Pi/Arduino:
+
+- Isolated uv-managed CPython 3.12.16 environment in `/tmp`; Flask 3.1.3, pyserial
+  3.5, Werkzeug 3.1.9, Jinja2 3.1.6, MarkupSafe 3.0.4. No system Python changes.
+- `python -m unittest discover -s tests -v`: 21 tests passed. Includes the actual
+  supplied pyserial reader over a POSIX pseudo-terminal, malformed/oversized
+  input recovery, no emitted serial commands, simulated reconnect/shutdown,
+  per-sensor expiry, DHT errors, boot/session resets, missing versus zero/false,
+  vision expiry/validation, browser selection, escaping and read-only routes.
+- Chromium 158 browser checks against local loopback demo: automatic polling,
+  pause/manual refresh, request failure/recovery, no uncaught JS errors, no
+  horizontal overflow at 320/390/768/1024/1440 px, Dillo User-Agent selection,
+  and basic refresh with JavaScript disabled. Desktop/mobile screenshots inspected.
+  This is not a Dillo renderer or touch test. Browser QA tooling was installed
+  only in the temporary environment, not added to application dependencies.
+- Python 3.12 ARM64 manylinux binary-only dependency resolution succeeded for
+  the eight runtime packages. This verifies available wheels, not target imports.
+
+Remaining: verify packages, serial device/wiring and real events on Pi/Arduino;
+connect an actual camera worker to `StateStore.publish_vision()` and validate
+models/latency/accuracy; verify basic rendering and refresh with physical Dillo
+and touch; measure the combined target workload when integration exists. No live
+hardware access was available. Authentication, production serving and remote
+publication still require decisions. The included development server binds only
+to loopback unless explicitly configured otherwise. See
+[Interfata/README.md](../Interfata/README.md) for run commands and module contracts.
