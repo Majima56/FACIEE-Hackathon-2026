@@ -1,0 +1,76 @@
+# Development and target environment
+
+Last recovered state: 2026-12-09. This document contains reported operational details, not a provisioning script. Recheck live state before changing it.
+
+## Target and preparation
+
+- Current target: Raspberry Pi 4 / 4 GB, DietPi, 32 GB SD. Portable preparation image successfully booted on Pi 4; Wi-Fi, ZeroTier and SSH were reported working (H4).
+- Preparation used a Pi 5; do not assume performance or device compatibility carries over. Pi 4 kernel installation procedure was reported completed before imaging (H3).
+- Dedicated touchscreen, no full DE. TTY works. Display/keyboard are the chosen local recovery method; no offline network fallback is intended.
+- Root partition expansion and available space need checking on the actual device. Do not run broad package upgrades merely to make the environment newer.
+
+## Python environment
+
+| Item | Last reported state |
+| --- | --- |
+| System Python | 3.13.5, intentionally left separate |
+| Application/experiment Python | uv-managed CPython 3.12.16, Linux aarch64 GNU |
+| Interpreter location | `/home/dietpi/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu` |
+| NumPy | 1.26.4 restored after pandas installation upgraded it; verify current resolution |
+| Package checks | Known Ultralytics / `opencv-python` metadata incompatibility; not proof of runtime failure |
+| Earlier preparation | 16/16 final smoke tests passed before later target-specific changes |
+| Later environment | pandas initially failed import; installed afterward; full post-install import suite not evidenced |
+| Picamera2 | 0.3.39 installed; 12 additional packages reported, 97 checked; camera capture not verified |
+
+The exact project virtual environment path and current dependency manifest contents were not recovered. Inspect the actual repository/Pi and existing environment before invoking `uv pip` or changing dependencies. Keep the system interpreter separate. Native packages must match ARM64 and Python ABI; do not assume an apt-installed system Python binding is importable from uv Python 3.12.
+
+### Camera blocker
+
+The goal is video capture in Python 3.12. A compiled libcamera wheel was initially missing; later the user reported `libcamera` importing, but Picamera2 then failed importing `kms`/`pykms`. Camera enumeration and capture through the intended interpreter are unresolved. System Python Picamera2 installation and an IMX219 camera were mentioned in historical guidance; confirm the actual live state. A headless-only optional DRM-preview import patch was suggested, but not verified or confirmed applied. Do not use it as an established dependency fix. If a patch is eventually used, document it and test both imports and capture.
+
+## Workstation and SSHFS
+
+The chosen workflow is local VS Code/Code-OSS and local language tooling; the Pi provides SSH/SFTP and executes target workloads. This avoids the memory overhead observed with the Pi-hosted VS Code server. The SSH configuration alias is `DietPi`, user `dietpi`, with key authentication over ZeroTier. A mount of `/home/dietpi/` was tested and cleanly unmounted (H4). The local mount location is user-specific and not required for other contributors.
+
+Illustrative commands (workstation, Fish-compatible; choose an existing empty mount directory):
+
+```fish
+ssh DietPi
+mkdir -p ~/mnt/dietpi
+sshfs DietPi:/home/dietpi/ ~/mnt/dietpi
+fusermount3 -u ~/mnt/dietpi
+```
+
+The mount path in this example is a documentation placeholder, not a change to the user's existing path. On Linux, ensure SSHFS and the appropriate FUSE unmount utility exist. An encrypted SSH key may require an active agent; platform-specific agent setup is separate. Do not automount at boot. Run Python on the Pi through SSH; a workstation interpreter is not an ARM target validation.
+
+## Status monitor (historical implementation)
+
+A lightweight task viewer was developed to replace a more CPU-heavy Python monitor. Recovered implementation names: `/opt/pi-status/tasks.so` (compiled from `tasks.c`), `/opt/pi-status/status.py`, `pi-status.service`, port 8765. Desired behavior: resource usage, exclude system processes by default, show Python experiments by script name and arguments; classify `dropbear` and `sftp-server` as system tasks. A later wildcard-bind option was discussed. Port 8765 was reported listening on all IPv4 interfaces on the deployed target; firewall restrictions remain essential. Verify the actual installed revision and service configuration. This diagnostic monitor is not the final smart-home UI.
+
+## Images and reproducibility
+
+Historical final preparation report: 16/16 smoke tests passed; models ~255 MiB, test data ~3.5 MiB, filesystem use ~4.8 GiB. System inventory and checksums were created. The user verified all four image hashes with `sha256sum -c hackathon-2026.sha256` on Dec 9:
+
+| File | Reported approximate size |
+| --- | --- |
+| `hackathon-2026-full.img` | 31 GB |
+| `hackathon-2026-full.img.zst` | 2.8 GB |
+| `hackathon-2026-portable.img` | 11 GB (earlier preparation described it as 10 GiB) |
+| `hackathon-2026-portable.img.zst` | 3.0 GB |
+
+The portable image preserved UUID/PARTUUID according to the preparation history. Raw images may contain keys, configuration and machine identity; do not publish or commit them. Do not boot clones concurrently on the same network without checking identities and addressing. Actual checksum values, image contents and exact inventory file paths are not supplied in this bundle.
+
+## Useful read-only checks on the Pi
+
+```sh
+uname -m
+free -h
+lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS
+df -h
+ss -tuln
+sudo nft list ruleset
+sudo zerotier-cli status
+systemctl status pi-status.service --no-pager
+```
+
+These are suggested checks, not outputs obtained in this documentation task. Some diagnostics can require privileges or packages. Compare results with the intended security baseline; redact identifiers before sharing logs.

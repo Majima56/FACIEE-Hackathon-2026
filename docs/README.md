@@ -1,0 +1,34 @@
+# Hackathon 2026 — project context
+
+Snapshot reconstructed on **2026-12-09** from the three supplied project files and recoverable ChatGPT project history. Intended to make the project context portable to Codex and other contributors. This bundle documents the project; it does not install software or implement the application.
+
+## Reading order
+
+| File | Purpose |
+| --- | --- |
+| `../AGENTS.md` | Repository-level instructions for coding agents |
+| `Contest.md` | Official brief as supplied, hardware inventory and scope |
+| `Architecture.md` | Current system boundaries and unresolved interface decisions |
+| `Design-decisions.md` | Decision register; adopted versus proposed |
+| `Development.md` | Preparation, runtime, workstation access and images |
+| `Security.md` | Contest security goals, baseline and verification gaps |
+| `Progress.md` | Last known status and remaining work |
+| `sources/` | Unmodified copies of the three supplied source files |
+
+## Sources and confidence
+
+- **S1** — `sources/Contest-objective.txt`: contest objective and cybersecurity focus.
+- **S2** — `sources/Contest-hardware.txt`: hardware provided for the contest.
+- **S3** — `sources/UI-implementation-choices.txt`: shared web interface direction, with publication method unresolved.
+- **H1** — project history, 2026-12-01: initial Pi 4/5 and ML/vision preparation.
+- **H2** — project history, 2026-12-07: DietPi network/security, status monitor, remote development and ZeroTier troubleshooting.
+- **H3** — project history, 2026-12-08: Python environment, runtime smoke testing, Pi 4 compatibility and backup images (some image commands/output continued on Dec 9).
+- **H4** — project history, 2026-12-09: confirmed smart-home brief, Pi 4 deployment, firewall/SSH checks, display, SSHFS and camera environment issues.
+
+History is reconstructed from available conversation excerpts and retrieved summaries, not a complete transcript or direct inspection of the live Pi. The original source files have priority for contest scope. Dates indicate evidence dates, not necessarily when software was first installed.
+
+Status vocabulary: **Required** = stated in the brief; **Decided** = accepted direction; **Verified** = a user-reported successful check; **Reported** = historical statement without a complete reproducible record; **Proposed** = not yet accepted or verified; **Open** = unresolved; **Historical** = context not necessarily applicable to the current target. These distinctions matter: a successful preparation test is not a successful final-device test.
+
+## Maintenance
+
+Treat these documents as a version-controlled starting point. Add confirmed decisions and test evidence as work proceeds. Mark superseded decisions explicitly rather than quietly rewriting history. Keep private operational configuration and credentials outside tracked files. No live credentials, device images or model weights are included. Network identifiers and personal workstation paths are intentionally generalized.

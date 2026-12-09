@@ -1,0 +1,1 @@
+Web UI for system management and user interaction, published over the web or over a VPN (to be determined). For simplicity, we'll use the display on the RPI to access that same interface for local access.

@@ -1,0 +1,10 @@
+RPI4 /4GB, a 32GB SD card, 7inch touchscreen display for the RPI, cam2 camera for RPI ,Arduino MEGA with wifi shield.
+
+Sensors: 
+- relay
+- pir
+- mq2 - gas sensor
+- dht11 - temperature and humidity
+OSOYOO smarthome kit, with RFID card reader
+
++ cables for connecting 

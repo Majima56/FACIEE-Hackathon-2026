@@ -1,0 +1,2 @@
+IOT smarthome setup, capable of assisting people with disabilities.
+Special consideration must be given to cyber security - anti-tampering and data theft prevention.
