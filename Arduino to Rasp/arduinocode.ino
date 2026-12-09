@@ -37,7 +37,7 @@
 
 // ---------- PINI (conform schemei oficiale Osoyoo Mega2560 + Yun Shield) ----------
 #define PIN_GAZ_ANALOG   A1   // MQ-2 AO
-#define PIN_PIR          24   // PIR HC-SR501 (SIG)
+#define PIN_PIR          2    // PIR HC-SR501 (SIG)
 #define PIN_DHT          5    // DHT11 (SIG)
 #define PIN_RELEU        4    // Releu canal 1 (IN1)
 
