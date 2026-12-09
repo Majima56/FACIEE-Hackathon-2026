@@ -1,5 +1,11 @@
 # Hackathon 2026 — project context
 
+Current scope clarification (2026-12-10): the UI at
+`~/Hackathon/2026/scripts/demo/` is a manually run example for inspiration, not
+the final implementation or a persistent service. Models remain separately at
+`~/Hackathon/2026/models/`. The demo-specific boot proposal was withdrawn;
+existing kiosk infrastructure is unchanged.
+
 Snapshot reconstructed on **2026-12-09** from the three supplied project files and recoverable ChatGPT project history, with subsequent source work recorded below. Intended to make the project context portable to Codex and other contributors. This documentation does not install software. The repository now includes a dashboard scaffold; see [Interfata/README.md](../Interfata/README.md).
 
 ## Reading order

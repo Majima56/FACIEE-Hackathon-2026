@@ -292,3 +292,23 @@ concurrent CPU/RAM load and access controls still need target verification. A
 Chromium render with JavaScript disabled is not proof of Dillo compatibility.
 Keep the existing accepted infrastructure and deferred settings intact. Run and
 integration details are in [Interfata/README.md](../Interfata/README.md).
+
+## Demo scope clarification — 2026-12-10
+
+The user clarified that the current page lives at
+`~/Hackathon/2026/scripts/demo/` and is a manually run example for inspiration,
+not the final implementation. It will not be installed as a persistent systemd
+unit in its current state. Shared models remain at `~/Hackathon/2026/models/`.
+The previously prepared demo backend unit, kiosk ordering drop-in, replacement
+session script and systemd readiness code were withdrawn from the working tree.
+No target service was installed or changed by the agent.
+
+The accepted `kiosk.service` and isolation controls above remain the baseline.
+The last user-pasted unit matched that baseline; the pasted session script had
+Matchbox startup but no Dillo exec line. Its current live contents have not been
+independently inspected. The eventual application URL and backend boot lifecycle
+remain future implementation work, not decisions established by this demo.
+While the demo is running manually, its Dillo-compatible view can be inspected
+at `http://127.0.0.1:5000/?view=basic`; that is a demo URL, not a selected final
+boot endpoint. Basic-view refresh remains manual, and no display/power/security
+settings were changed. See Interfata/README.md and ai/README.md for demo usage.

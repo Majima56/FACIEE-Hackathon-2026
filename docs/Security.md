@@ -89,3 +89,26 @@ the serial worker is explicit opt-in. No application commands are sent. Vision
 results are bounded typed inputs with expiry, but no model reliability, fall
 safety or capture freshness guarantee is established. Tests and target limitations
 are recorded in Progress.md.
+
+## Live vision boundary — 2026-12-10
+
+`--vision` now starts real local processing in source, with existing trusted model
+paths and optional runtime imports. There is one headless camera process, one
+latest JPEG slot, bounded parsing/association histories, and no frame/landmark
+persistence or HTTP video/result-upload endpoint. Public telemetry still exposes
+only aggregate labels/counts and possible-fall status. Inference latency is
+included in freshness; camera-pipe receipt is not a hardware exposure guarantee.
+No model output can operate relays or authenticate a person. Startup/runtime
+failures are visible while other acquisition continues. Standalone user-reported
+success is not validation of combined performance, safety or identity association.
+No AI packages or target security controls were changed by this source update.
+
+## Demo deployment correction — 2026-12-10
+
+The user clarified that this is a manually run example for inspiration and must
+not be installed as a persistent systemd unit in its current state. The earlier
+service/drop-in/session-script assets and readiness code were withdrawn from the
+working tree. No target installation or security-control change was made by the
+agent. Existing kiosk isolation remains intact; future deployment and access
+policy are not established by the demo. Shared model paths now point outside the
+demo to the supplied `~/Hackathon/2026/models/` location.

@@ -22,7 +22,7 @@ Last recovered state: 2026-12-09. This document contains reported operational de
 | Later environment | pandas initially failed import; installed afterward; full post-install import suite not evidenced |
 | Picamera2 | 0.3.39 installed; 12 additional packages reported, 97 checked; camera capture not verified |
 
-The exact project virtual environment path and current dependency manifest contents were not recovered. Inspect the actual repository/Pi and existing environment before invoking `uv pip` or changing dependencies. Keep the system interpreter separate. Native packages must match ARM64 and Python ABI; do not assume an apt-installed system Python binding is importable from uv Python 3.12.
+The prepared ML stack uses one unified uv-managed interpreter, not a required project virtual environment. The user confirmed its resolved executable on 2026-12-10: `/home/dietpi/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu/bin/python3.12`, exposed as `~/.local/bin/python3.12` and interactive alias `py-ml`. The current full dependency manifest still needs live inspection. Keep the system interpreter separate. Native packages must match ARM64 and Python ABI; do not assume an apt-installed system Python binding is importable from uv Python 3.12.
 
 ### Camera blocker
 
@@ -84,12 +84,12 @@ On the Pi, identify the USB device with `python -m serial.tools.list_ports` afte
 Example commands from the existing project environment (verify the environment first; if a uv project exists, use its dependency workflow):
 
 ```sh
-uv pip install --python /path/to/existing/venv/bin/python pyserial
-/path/to/existing/venv/bin/python -m serial.tools.list_ports
-/path/to/existing/venv/bin/python smart_home.py --port /dev/ttyACM0
+uv pip list --python ~/.local/bin/python3.12 --format freeze > /tmp/ai-before-ui.txt
+uv pip install --python ~/.local/bin/python3.12 --break-system-packages --constraints /tmp/ai-before-ui.txt --dry-run pyserial
+~/.local/bin/python3.12 -m serial.tools.list_ports
 ```
 
-Paths are placeholders; commands have not been executed on the Pi. The script runs until interrupted, prints events, and exits on serial exceptions. Import `ArduinoSensors` for separate algorithms, or extend `process_event`. Use one serial reader; avoid competing serial monitors. Opening the port may reset Arduino. No service installation or automatic startup is included.
+The install is a preview; keep constraints and remove `--dry-run` only after reviewing the plan if pyserial is missing. The user reports that this prepared managed interpreter requires `--break-system-packages`; do not apply it to the OS interpreter. These commands have not been executed on the Pi by this agent. The standalone reader runs until interrupted, prints events, and exits on serial exceptions. The UI instead starts its reader through `main.py --serial-port DEVICE`. Use one serial reader; avoid competing serial monitors. Opening the port may reset Arduino. The demo is manually run; no demo backend service is to be installed.
 
 ## Kiosk development handoff (2026-12-09)
 
@@ -110,5 +110,32 @@ Default mode does not open hardware. `--demo` is synthetic; `--serial-port` open
 the specified device and may reset Arduino. Do not run competing serial readers
 or multiple web workers/reloaders that create producers. The original acquisition
 script remains independently runnable and unchanged. Stop with Ctrl+C. There are
-no service files or deployment changes. Unit/integration tests use unittest and a
+no service files for the current demo. The later boot proposal was withdrawn
+after the user clarified that this is inspiration, not final implementation. Unit/integration tests use unittest and a
 POSIX pseudo-terminal, with no physical sensors or camera.
+
+## User-confirmed demo layout — 2026-12-10
+
+The page is an illustrative demo at `~/Hackathon/2026/scripts/demo/`; models live
+separately at `~/Hackathon/2026/models/`. This demo is not the final implementation
+and is not to be installed as a persistent systemd unit in its current state.
+The prepared deployment files/readiness integration were withdrawn, without any
+agent-performed target installation. The existing kiosk service stays intact.
+
+The CLI defaults to the shared model directory under the current user's home,
+independently of the demo location or working directory. `--models-dir` and
+individual model flags provide explicit overrides. Keep the existing model tree
+in place; do not duplicate it inside the demo. `py-ml` remains the interactive
+alias for the confirmed managed Python executable. No packages were changed.
+
+## Combined vision source — 2026-12-10
+
+User reports the manual gesture and fall tests now work on the connected camera;
+the old native camera blocker is historical evidence, not proof the current
+combined pipeline fails. `main.py --vision` now integrates the existing rpicam-vid,
+OpenCV, NumPy and MediaPipe stack without installing/upgrading packages. The new
+workspace `models/` assets are user-supplied; the agent inspected the required
+model files but did not download or alter them. Default model paths use the confirmed shared `~/Hackathon/2026/models/`
+directory, outside the demo; `--models-dir` overrides it. The provided test scripts are unchanged. Shared rotation and real Pi
+inference/cadence still need verification. See [ai/README.md](../ai/README.md) for
+run/configuration instructions and explicit local-test limits.

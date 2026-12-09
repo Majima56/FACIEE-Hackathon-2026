@@ -107,3 +107,35 @@ CLI side effects, timeouts and extension points.
 Source and local tests do not establish Pi performance, Dillo rendering, hardware
 functionality, authentication or deployment readiness. The kiosk startup URL,
 services, firewall, camera dependencies and remote publication remain unchanged.
+
+## Shared live vision source implementation — 2026-12-10
+
+Superseding the earlier hooks-only status: `ai/worker.py` now owns a shared
+headless `rpicam-vid` feed and both existing MediaPipe tasks. Capture drains into
+one latest JPEG with a bounded parser; an inference cycle decodes/converts once,
+then runs Gesture Recognizer and Pose Landmarker in VIDEO mode with monotonically
+increasing timestamps. No inference runs inside HTTP handlers. `main.py --vision`
+starts this worker alongside optional Arduino acquisition, under the same server
+lifecycle. Heavy dependencies load only in live mode, and no assets are downloaded.
+
+The pose task supplies an estimated count (up to four) and shoulder/hip features
+for the supplied temporal fall heuristic. Short geometric associations maintain
+bounded per-person histories without identifying anyone. Ambiguity, insufficient
+landmarks/cadence and empty frames produce unknown fall state; the heuristic is
+not a validated safety algorithm. Native runtime/camera errors are visible on
+both views while the web/serial workers remain independent. Cache vision ages
+now include inference latency using monotonic camera-pipe receipt timestamps;
+they are not hardware capture timestamps. `ai/README.md` documents all assumptions,
+flags, environment configuration and verification limits. Combined inference on
+the Pi remains unverified even though the user reports standalone tests worked.
+
+## Scope correction — 2026-12-10
+
+The current source is an exploratory demo for inspiration, not the final smart-home
+implementation. Its location on the Pi is `~/Hackathon/2026/scripts/demo/`; model
+assets are shared from `~/Hackathon/2026/models/`. The demo's module layout, model
+selection and processing limits do not establish final subsystem decisions.
+Default model resolution now uses the confirmed shared directory, with explicit
+CLI overrides. The proposed persistent demo service and readiness integration
+were withdrawn. The existing deployed kiosk remains unchanged; final backend
+startup/publication and kiosk endpoint remain open.

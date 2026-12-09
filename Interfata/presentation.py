@@ -4,6 +4,7 @@ STATUS = {
     "unavailable": "No data", "current": "Current", "stale": "Stale",
     "disconnected": "Disconnected", "waiting": "Waiting for data",
     "error": "Read error", "last_reported": "Last reported",
+    "starting": "Starting",
 }
 
 
@@ -67,15 +68,21 @@ def dashboard_view(snapshot):
          "Possible fall" if fall else "None detected", "Experimental indication · verify in person"),
         ("people_count", "People in frame", count, str(count), "Count from the last processed frame"),
     ):
-        status = "unavailable" if raw is None else vision["status"]
+        status = ('unavailable' if vision['status'] == 'current' and raw is None
+                  else vision['status'])
+        missing_detail = 'Not enough recent pose data' if key == 'possible_fall' else 'Detector not connected'
+        unavailable_detail = vision.get('message') or missing_detail
         card = _card(key, title, "—" if raw is None else value, "", status,
-                     "Detector not connected" if raw is None else detail, vision["age_seconds"])
+                     unavailable_detail if raw is None else vision.get('message') or detail,
+                     vision["age_seconds"])
         card["attention"] = key == "possible_fall" and fall is True and status == "current"
+        if status == 'error':
+            card['status_label'] = 'Processing error'
         vision_cards.append(card)
 
     return {"demo": snapshot["demo"], "generated_at": snapshot["generated_at"],
             "serial_status": snapshot["serial"]["status"],
             "serial_label": STATUS[snapshot["serial"]["status"]],
-            "vision_label": STATUS[vision["status"]],
+            "vision_label": 'Processing error' if vision['status'] == 'error' else STATUS[vision["status"]],
             "vision_source": vision["source"] or "No camera worker connected",
             "sensor_cards": sensor_cards, "vision_cards": vision_cards}

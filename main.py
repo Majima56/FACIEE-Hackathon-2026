@@ -1,38 +1,69 @@
 #!/usr/bin/env python3
-"""Run the smart-home dashboard and one background data producer."""
+"""Run the dashboard with optional serial acquisition and shared camera inference."""
 
 import argparse
 import logging
+from pathlib import Path
 
+from ai.worker import VisionWorker
 from core.arduino import ArduinoWorker
 from core.demo import DemoWorker
+from core.server import serve
 from core.state import StateStore
 from Interfata.app import create_app
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: loopback)")
     parser.add_argument("--port", type=int, default=5000, help="HTTP port (default: 5000)")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--serial-port", help="Arduino device, e.g. /dev/ttyACM0; opening may reset it")
     source.add_argument("--demo", action="store_true", help="Use explicitly labelled synthetic readings")
-    args = parser.parse_args()
+    parser.add_argument('--vision', action='store_true',
+                        help='Enable live gesture, pose/fall and pose-count inference')
+    parser.add_argument('--models-dir', type=Path,
+                        default=Path.home() / 'Hackathon' / '2026' / 'models',
+                        help='Shared model directory (default: ~/Hackathon/2026/models)')
+    parser.add_argument('--gesture-model', type=Path,
+                        help='Path to your existing gesture_recognizer.task')
+    parser.add_argument('--pose-model', type=Path)
+    parser.add_argument('--camera-rotation', type=int, choices=(0, 90, 180, 270),
+                        default=0,
+                        help='Counterclockwise image rotation in degrees (default: 0)')
+    parser.add_argument('--vision-fps', type=float, default=3,
+                        help='Maximum inference cycles/second (default: 3; capture is 10 FPS)')
+    args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
+    if not .5 <= args.vision_fps <= 10:
+        parser.error('--vision-fps must be between 0.5 and 10')
+    if args.camera_rotation not in (0, 90, 180, 270):
+        parser.error('--camera-rotation must be 0, 90, 180 or 270')
+    if args.demo and args.vision:
+        parser.error('--demo and --vision cannot be combined')
+    args.models_dir = args.models_dir.expanduser()
+    args.gesture_model = (args.gesture_model or args.models_dir / 'hands' / 'gesture_recognizer.task').expanduser()
+    args.pose_model = (args.pose_model or args.models_dir / 'pose' / 'pose_landmarker_lite.task').expanduser()
+    return args
+
+
+def main():
+    args = parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     state = StateStore(demo=args.demo)
     worker = (DemoWorker(state) if args.demo else
               ArduinoWorker(state, args.serial_port) if args.serial_port else None)
-    if worker:
-        worker.start()
-    try:
-        # One process, one reader. A reloader would open the Arduino twice.
-        create_app(state).run(host=args.host, port=args.port, debug=False, use_reloader=False)
-    finally:
-        if worker:
-            worker.stop()
-            worker.join(timeout=3)
+    if worker is None:
+        logging.warning("Sensor acquisition is disabled; pass --serial-port DEVICE for Arduino readings")
+    workers = [worker] if worker else []
+    if args.vision:
+        workers.append(VisionWorker(state, args.gesture_model, args.pose_model,
+                                    rotation=args.camera_rotation, fps=args.vision_fps))
+    elif not args.demo:
+        logging.warning('AI processing is disabled; pass --vision to use the shared model directory')
+    # One process, one serial reader, one camera, no reloader.
+    serve(create_app(state), host=args.host, port=args.port, workers=workers)
 
 
 if __name__ == "__main__":

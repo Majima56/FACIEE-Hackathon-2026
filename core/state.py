@@ -5,6 +5,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from threading import Lock
 import time
+import math
 
 from core.telemetry import readings_from_event
 from core.vision import VisionResult
@@ -25,6 +26,8 @@ class StateStore:
         self._readings = {}
         self._vision = None
         self._vision_at = None
+        self._vision_status = 'unavailable'
+        self._vision_message = 'AI processing is disabled'
 
     def set_connected(self, connected):
         with self._lock:
@@ -50,13 +53,27 @@ class StateStore:
             self._last_event = now
         return True
 
-    def publish_vision(self, result: VisionResult):
-        """Future in-process camera worker calls this per processed frame."""
+    def set_vision_status(self, status, message):
+        if status not in ('starting', 'error', 'unavailable'):
+            raise ValueError('Invalid vision lifecycle status')
+        with self._lock:
+            self._vision_status, self._vision_message = status, message
+
+    def publish_vision(self, result: VisionResult, *, captured_at=None):
+        """Publish a result; optional monotonic frame time includes inference age.
+
+        For piped capture, this is camera-pipe receipt time, not exposure time.
+        """
         if not isinstance(result, VisionResult):
             raise TypeError("Expected VisionResult")
         with self._lock:
+            now = self._clock()
+            if captured_at is not None and (type(captured_at) not in (int, float)
+                    or not 0 <= captured_at <= now or not math.isfinite(captured_at)):
+                raise ValueError('Frame time must be finite, monotonic and not in the future')
             self._vision = asdict(result)
-            self._vision_at = self._clock()
+            self._vision_at = now if captured_at is None else captured_at
+            self._vision_status, self._vision_message = 'current', None
 
     def snapshot(self):
         with self._lock:
@@ -89,8 +106,10 @@ class StateStore:
             vision = deepcopy(self._vision) if self._vision else {
                 "source": None, "hand_signals": None,
                 "possible_fall": None, "people_count": None}
-            vision.update(status=("unavailable" if vision_age is None else
-                                  "current" if vision_age <= VISION_TTL else "stale"),
+            status = self._vision_status
+            if status == 'current' and vision_age > VISION_TTL:
+                status = 'stale'
+            vision.update(status=status, message=self._vision_message,
                           age_seconds=self._age(vision_age))
             return {"demo": self.demo,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

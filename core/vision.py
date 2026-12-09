@@ -1,4 +1,4 @@
-"""Result contract for a future camera worker. No camera or model is loaded here."""
+"""Shared result contract. No camera or model is loaded by importing this file."""
 
 from dataclasses import dataclass
 from math import isfinite
@@ -23,8 +23,8 @@ class VisionResult:
 
     Empty hand_signals means evaluated, with no recognized hands. False means
     evaluated, with no possible fall. Zero means evaluated, with no people.
-    Publish promptly after inference; receipt time is not capture time. Future
-    capture workers must discard old queued frames before inference.
+    Live workers pass a monotonic frame time to StateStore.publish_vision so
+    inference latency is counted in freshness. Frame receipt is not exposure.
     """
 
     source: str

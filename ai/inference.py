@@ -1,0 +1,77 @@
+"""MediaPipe Tasks adapter using the same decoded RGB frame for both models."""
+
+from contextlib import ExitStack
+from pathlib import Path
+
+from ai.falls import FallTracker
+from core.vision import HandSignal, VisionResult
+
+
+class Inference:
+    def __init__(self, gesture_model, pose_model, *, rotation=0, max_people=4):
+        if gesture_model is None:
+            raise ValueError('Set --gesture-model to the existing .task file')
+        self.gesture_model, self.pose_model = Path(gesture_model), Path(pose_model)
+        self.rotation, self.max_people = rotation, max_people
+        self.stack = ExitStack()
+        self.last_timestamp = -1
+        self.falls = FallTracker(max_people)
+
+    def __enter__(self):
+        for label, path in (('gesture', self.gesture_model), ('pose', self.pose_model)):
+            if not path.is_file():
+                raise FileNotFoundError(f'{label} model missing: {path}')
+        import cv2
+        import numpy as np
+        import mediapipe as mp
+        from mediapipe.tasks.python import BaseOptions
+        from mediapipe.tasks.python import vision
+
+        self.cv, self.np, self.mp = cv2, np, mp
+        try:
+            self.gestures = self.stack.enter_context(vision.GestureRecognizer.create_from_options(
+                vision.GestureRecognizerOptions(
+                    base_options=BaseOptions(model_asset_path=str(self.gesture_model)),
+                    running_mode=vision.RunningMode.VIDEO, num_hands=2)))
+            self.poses = self.stack.enter_context(vision.PoseLandmarker.create_from_options(
+                vision.PoseLandmarkerOptions(
+                    base_options=BaseOptions(model_asset_path=str(self.pose_model)),
+                    running_mode=vision.RunningMode.VIDEO, num_poses=self.max_people,
+                    min_pose_detection_confidence=.5, min_pose_presence_confidence=.5,
+                    min_tracking_confidence=.5)))
+        except Exception:
+            self.stack.close()
+            raise
+        return self
+
+    def process(self, frame):
+        cv = self.cv
+        bgr = cv.imdecode(self.np.frombuffer(frame.jpeg, dtype=self.np.uint8), cv.IMREAD_COLOR)
+        if bgr is None:
+            raise ValueError('Camera returned an undecodable JPEG')
+        rotations = {90: cv.ROTATE_90_COUNTERCLOCKWISE, 180: cv.ROTATE_180,
+                     270: cv.ROTATE_90_CLOCKWISE}
+        if self.rotation:
+            bgr = cv.rotate(bgr, rotations[self.rotation])
+        image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB,
+                              data=cv.cvtColor(bgr, cv.COLOR_BGR2RGB))
+        timestamp = max(int(frame.received_at * 1000), self.last_timestamp + 1)
+        self.last_timestamp = timestamp
+        gesture_result = self.gestures.recognize_for_video(image, timestamp)
+        pose_result = self.poses.detect_for_video(image, timestamp)
+        hands = []
+        for index, _ in enumerate(gesture_result.hand_landmarks):
+            categories = gesture_result.gestures[index] if index < len(gesture_result.gestures) else []
+            best = categories[0] if categories else None
+            label, confidence = ('Unclassified', 0.0) if best is None else (best.category_name, float(best.score))
+            if not label or label == 'None' or confidence < .5:
+                label = 'Unclassified'
+            hands.append(HandSignal(label.replace('_', ' '), confidence))
+        poses = pose_result.pose_landmarks
+        return VisionResult(
+            source=f'MediaPipe · up to {self.max_people} pose detections',
+            hand_signals=tuple(hands), people_count=len(poses),
+            possible_fall=self.falls.update(frame.received_at, poses))
+
+    def __exit__(self, *args):
+        self.stack.close()
