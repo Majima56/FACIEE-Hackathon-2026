@@ -15,14 +15,14 @@ This is a decision register, not a list of mandatory implementation features. Da
 | D09 | Decided / verified environment | uv-managed Python 3.12 separate from system Python | H3, H4 |
 | D10 | Decided / historical | Lightweight status monitor with compiled task collection and Python web frontend; show Python script names/arguments, hide system processes by default | H2 |
 | D11 | Open | Pi touchscreen graphical renderer/browser and startup method | H4 |
-| D12 | Open | Arduino link, firmware and peripheral integration | H4 |
+| D12 | Superseded by D15 | Arduino link, firmware and peripheral integration previously open | H4 |
 | D13 | Open | Camera access in uv Python 3.12; native dependency blocker | H4 |
 | D14 | Open | App framework, data model, assistive functionality, roles and security controls | S1–S3, no decision found |
 
 ## Prior proposals, not accepted as implementation
 
 - Pygame/SDL KMSDRM fullscreen test as a graphics capability probe, not a selected web UI renderer.
-- Arduino USB serial detection as an initial hardware test, not a final transport selection.
+- Arduino USB serial detection was initially proposed; the supplied implementation now uses USB serial (D15).
 - A suggested headless Picamera2 patch making the DRM preview import optional. This was not verified or confirmed as applied.
 - Fish functions for on-demand SSHFS mount, unmount and status. Mount/unmount was tested; persistence of the functions is not established.
 - Cleanup of preparation artifacts and package caches before imaging. Some cleanup commands were proposed; exact execution is not established.
@@ -34,3 +34,8 @@ The initial contest preparation assumed possible ML/vision or robotics tasks and
 ## Record a new decision
 
 Use an ID, date, status, decision, alternatives considered (if relevant), evidence, and impact. Record whether the user accepted it and whether the implementation was verified. Do not use a proposal to silently close an open item.
+
+## 2026-12-09 acquisition implementation
+
+- **D15 — Implemented in source, hardware unverified:** USB serial with newline-delimited JSON telemetry and text commands at 115200 baud. Basis: S4–S5 and user request for a Pi sensor reader. Network transport is not used in this implementation; final deployment validation remains open.
+- **D16 — Implemented in source, hardware unverified:** Arduino owns acquisition and relay execution; Pi owns future algorithms. Latest values are kept in RAM by `SensorData`; no persistence or automatic decisions. Basis: S4–S5. The RAM model is an implementation choice, not a final storage decision.

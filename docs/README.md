@@ -32,3 +32,10 @@ Status vocabulary: **Required** = stated in the brief; **Decided** = accepted di
 ## Maintenance
 
 Treat these documents as a version-controlled starting point. Add confirmed decisions and test evidence as work proceeds. Mark superseded decisions explicitly rather than quietly rewriting history. Keep private operational configuration and credentials outside tracked files. No live credentials, device images or model weights are included. Network identifiers and personal workstation paths are intentionally generalized.
+
+## Acquisition update — 2026-12-09
+
+- **S4** — `arduinocode.ino`, supplied Arduino firmware inspected during this update.
+- **S5** — `smart_home.py`, supplied Python acquisition module inspected during this update.
+
+These are additional source-code evidence, not replacements for the original contest sources. Source implementation does not establish successful deployment. The archive retains its documentation-only layout; the two code files are referenced by name and are not duplicated here.

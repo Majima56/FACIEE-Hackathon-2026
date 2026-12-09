@@ -34,3 +34,7 @@ Read only the additional documents relevant to the task. Inspect the actual repo
 - Run relevant tests where possible. Clearly report what was tested locally, what was tested on the Pi/Arduino, and what remains untested. Do not present an import test or a proposed command as proof of hardware functionality.
 - Keep implementation status in `docs/Progress.md`. Update `docs/Design-decisions.md` for material decisions, and affected architecture/development/security documents as needed. Record date, status, evidence and unresolved issues. Preserve original files in `docs/sources/` unless the user supplies a replacement brief.
 - Never record proposed changes as completed or infer that a command suggested in a chat has been executed. If hardware access is unavailable, state that explicitly.
+
+## Current acquisition implementation (2026-12-09)
+
+Preserve the supplied `arduinocode.ino` / `smart_home.py` USB serial contract documented in `docs/Architecture.md`. Arduino acquires data and executes relay commands; future decision logic belongs on the Pi. Use the existing uv environment for pyserial. Treat latest-value RAM state as potentially stale; RFID UID is not authentication. Hardware integration remains unverified. Do not replace the transport, introduce persistence or activate relay automation without user direction.

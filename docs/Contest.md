@@ -14,12 +14,12 @@ The brief does not specify disability categories, required recognition features,
 | Storage | 32 GB SD card | Verify usable space and partition expansion |
 | Display | 7-inch touchscreen for Pi | TTY display works; graphical UI pending |
 | Camera | Raspberry Pi camera 2 | Camera stack integration pending; IMX219 mentioned in history, verify actual module |
-| Microcontroller | Arduino Mega with Wi-Fi shield | Detection and communication pending |
-| Relay | Included in sensor list | Wiring, electrical requirements and safe state pending |
-| PIR | Included | Detection and integration pending |
-| MQ-2 | Gas sensor | Calibration and integration pending |
-| DHT11 | Temperature and humidity | Integration pending |
-| OSOYOO smart-home kit | Includes RFID card reader | Kit version, reader and wiring pending |
+| Microcontroller | Arduino Mega with Wi-Fi shield | USB serial firmware and Python reader supplied; hardware validation pending |
+| Relay | Included in sensor list | Firmware control implemented; wiring and electrical safe state pending |
+| PIR | Included | Firmware acquisition implemented; physical test pending |
+| MQ-2 | Gas sensor | Raw ADC acquisition implemented; calibration and physical test pending |
+| DHT11 | Temperature and humidity | Firmware acquisition implemented; physical test pending |
+| OSOYOO smart-home kit | Includes RFID card reader | RC522 UID reading implemented in firmware; kit version and wiring pending |
 | Cables | Connecting cables | Inventory and suitability to verify |
 
 The supplied inventory is not a wiring specification. Exact component revisions, quantities, pin assignments, power requirements and shield protocol must be checked against physical hardware and appropriate documentation before use.

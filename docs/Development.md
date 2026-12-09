@@ -74,3 +74,19 @@ systemctl status pi-status.service --no-pager
 ```
 
 These are suggested checks, not outputs obtained in this documentation task. Some diagnostics can require privileges or packages. Compare results with the intended security baseline; redact identifiers before sharing logs.
+
+## Arduino / Raspberry Pi acquisition (2026-12-09)
+
+Source files: `arduinocode.ino`, `smart_home.py` (repository locations not established). Firmware requires Adafruit DHT sensor library, Adafruit Unified Sensor and MFRC522. Firmware pin assignments: MQ-2 AO A1; PIR D2; DHT11 D5; relay D4 (active-low); RC522 SS D48, RST D49, SPI SCK D52/MOSI D51/MISO D50. These are source settings, not a verified wiring guide; check voltage compatibility and physical kit before connecting.
+
+On the Pi, identify the USB device with `python -m serial.tools.list_ports` after installing pyserial in the existing application environment. Inspect `/dev/serial/by-id/` where available. Default port is `/dev/ttyACM0`; actual device may differ. Check device permissions and group membership before changing access. Do not install pyserial into system Python for this application.
+
+Example commands from the existing project environment (verify the environment first; if a uv project exists, use its dependency workflow):
+
+```sh
+uv pip install --python /path/to/existing/venv/bin/python pyserial
+/path/to/existing/venv/bin/python -m serial.tools.list_ports
+/path/to/existing/venv/bin/python smart_home.py --port /dev/ttyACM0
+```
+
+Paths are placeholders; commands have not been executed on the Pi. The script runs until interrupted, prints events, and exits on serial exceptions. Import `ArduinoSensors` for separate algorithms, or extend `process_event`. Use one serial reader; avoid competing serial monitors. Opening the port may reset Arduino. No service installation or automatic startup is included.

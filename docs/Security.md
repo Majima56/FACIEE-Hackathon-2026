@@ -19,7 +19,7 @@ SSH was tested inaccessible on local Wi-Fi during preparation. Pi 4 firewall rul
 
 Earlier phone-specific ZeroTier troubleshooting found ARP and ICMP traffic but no SSH TCP SYN reaching the Pi; not resolved in recovered history. Do not weaken the firewall on that basis alone. Current phone connectivity needs independent verification if required.
 
-## Application risks and suggested controls (not yet implemented)
+## Application risks and suggested controls (not fully implemented)
 
 | Risk | Candidate control / verification |
 | --- | --- |
@@ -47,3 +47,9 @@ The contest source explicitly leaves public web versus VPN publication undecided
 - Review outstanding kernel checks (`tcp_syncookies`, broadcast ICMP handling, `dmesg` and kernel-pointer restrictions) against the current system.
 - Verify identities and host keys after image cloning; review file permissions and avoid publishing secrets.
 - Once application interfaces exist, test unauthenticated/unauthorized commands, malformed messages, stale sensor input, data leakage and fail-safe behavior.
+
+## Acquisition security review (2026-12-09)
+
+Source inspection (S4–S5): Python bounds the line buffer to 1024 bytes, parses JSON and handles common malformed messages; DHT errors clear temperature/humidity. Firmware recognizes only PING and the two relay commands. These are partial controls, not complete schema validation or authentication.
+
+Remaining gaps: validate event types, required fields, numeric ranges and binary flags strictly; reject unknown events; handle oversized firmware commands without interpreting a suffix; establish per-sensor freshness, disconnect/reconnect and fail-safe policy. USB serial has no application authentication or integrity protection. Restrict serial device access and physical access. The current reader prints RFID UIDs; review logging and retention before deployment. UID alone is not authentication. Relay state is firmware-reported, not physical feedback; off at startup does not establish a safe state for every load. No automatic gas or relay decisions are active. Test with safe loads only.
