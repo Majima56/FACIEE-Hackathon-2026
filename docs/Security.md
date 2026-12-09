@@ -2,16 +2,16 @@
 
 Cybersecurity, anti-tampering and data-theft prevention are explicit contest objectives (S1). The preparation baseline protects the development host; it is not a complete application security design.
 
-## Reported baseline (H2–H4)
+## Baseline and verified kiosk changes (H2–H5)
 
 | Control | Last known state |
 | --- | --- |
 | Network | ZeroTier online, primary remote access |
-| SSH | Dropbear; key authentication worked over VPN; password login intended disabled |
+| SSH | Dropbear 2025.89; `-s -w -G ssh-access`; new dietpi key login and kiosk denial verified |
 | Inbound firewall | Default drop; allow authorized ZeroTier traffic; unsolicited physical-network inbound blocked |
-| Outbound | Unrestricted; established traffic allowed |
+| Outbound | Default accept except UID 1001 (`kiosk`) sockets routed outside `lo` are rejected by nftables; direct IPv4 isolation verified, IPv6 not explicitly tested |
 | Forwarding | Blocked in preparation baseline |
-| Listener binding | TCP 22 and 8765 reported on `0.0.0.0` on Pi 4; filtering relies on firewall |
+| Listener binding | TCP 22 and 8765 on `0.0.0.0`; 22 also IPv6, ZeroTier 9993 also present; filtering relies on firewall |
 | Kernel hardening | Redirect/source-routing/interface/systemd checks reported; some additional sysctl checks pending |
 | Recovery | Local display/keyboard; no fallback network configuration |
 
@@ -43,7 +43,7 @@ The contest source explicitly leaves public web versus VPN publication undecided
 ## Verification checklist (pending unless noted above)
 
 - Inspect current firewall and listening sockets; test allowed access and blocked physical-network access, including IPv6 where applicable.
-- Verify password SSH is rejected and unauthorized VPN peers cannot reach restricted services.
+- Dropbear password login disabled by observed arguments; new dietpi key login works, kiosk login denied. Check explicit password-negative test and unauthorized VPN peers as needed; verify IPv6 and firewall persistence after reboot.
 - Review outstanding kernel checks (`tcp_syncookies`, broadcast ICMP handling, `dmesg` and kernel-pointer restrictions) against the current system.
 - Verify identities and host keys after image cloning; review file permissions and avoid publishing secrets.
 - Once application interfaces exist, test unauthenticated/unauthorized commands, malformed messages, stale sensor input, data leakage and fail-safe behavior.
@@ -53,3 +53,12 @@ The contest source explicitly leaves public web versus VPN publication undecided
 Source inspection (S4–S5): Python bounds the line buffer to 1024 bytes, parses JSON and handles common malformed messages; DHT errors clear temperature/humidity. Firmware recognizes only PING and the two relay commands. These are partial controls, not complete schema validation or authentication.
 
 Remaining gaps: validate event types, required fields, numeric ranges and binary flags strictly; reject unknown events; handle oversized firmware commands without interpreting a suffix; establish per-sensor freshness, disconnect/reconnect and fail-safe policy. USB serial has no application authentication or integrity protection. Restrict serial device access and physical access. The current reader prints RFID UIDs; review logging and retention before deployment. UID alone is not authentication. Relay state is firmware-reported, not physical feedback; off at startup does not establish a safe state for every load. No automatic gas or relay decisions are active. Test with safe loads only.
+
+## Kiosk security controls (2026-12-09, H5)
+
+- Dedicated `kiosk` UID/GID 1001, no supplementary groups, locked password, no sudo; `/home/kiosk` mode 0700. Session script owned by root, mode 0755. Xorg, Matchbox and Dillo run unprivileged; logind grants seat/device access, not broad `input`/`video` group membership. X11 TCP disabled (`-nolisten tcp`). Root-only service lifecycle commands switch VT and terminate kiosk sessions. The service is not a comprehensive sandbox; local physical access and X11 clients remain part of the threat model.
+- Persistent `/etc/nftables.conf`, existing `inet filter output` chain, policy accept: `meta skuid 1001 oifname != "lo" counter reject`. Tested kiosk external IPv4 TCP blocked, dietpi same destination allowed, kiosk HTTP to 127.0.0.1:8765 returned 200. Counter increased by one on external rejection. No separate firewall daemon or iptables rules needed. `inet` covers IPv4 and IPv6, but IPv6 negative test was not performed. Verify the rule survives reboot; boot ordering of firewall versus kiosk is not explicitly enforced in the current unit.
+- `/etc/default/dropbear`: `DROPBEAR_EXTRA_ARGS="-s -w -G ssh-access"`. `ssh-access` includes dietpi, excludes kiosk. Dropbear help confirmed `-G`; main process arguments verified and new dietpi key login worked; kiosk was rejected with `Permission denied (publickey)`. Existing SSH sessions survived restart. The negative key test alone does not distinguish group rejection from missing key; group allowlist and membership provide configuration evidence. Do not rely solely on password locking to block key authentication.
+- Loopback routing is not a strict destination-address/port allowlist: Pi-owned non-loopback addresses may route through `lo`; other local services, Unix sockets and local proxies remain accessible subject to their own permissions. Do not treat browser UI hiding or localhost origin as authentication. Backend must enforce authentication, authorization, CSRF protections as appropriate, validation and safe actuator behavior on every interface. Dillo cookies were disabled in observed startup logs; resolve session/auth compatibility before relying on cookies. Restrict exact app endpoint once selected (deferred).
+
+See [Kiosk.md](Kiosk.md) for reproduction and checks. No VPN identifiers, key paths or secrets are recorded here. Do not expose the diagnostic status monitor or final application publicly without an explicit deployment decision.

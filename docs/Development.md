@@ -6,7 +6,7 @@ Last recovered state: 2026-12-09. This document contains reported operational de
 
 - Current target: Raspberry Pi 4 / 4 GB, DietPi, 32 GB SD. Portable preparation image successfully booted on Pi 4; Wi-Fi, ZeroTier and SSH were reported working (H4).
 - Preparation used a Pi 5; do not assume performance or device compatibility carries over. Pi 4 kernel installation procedure was reported completed before imaging (H3).
-- Dedicated touchscreen, no full DE. TTY works. Display/keyboard are the chosen local recovery method; no offline network fallback is intended.
+- Dedicated touchscreen, no full DE. Rootless Dillo/Xorg/Matchbox kiosk installed and boot-tested; touch moves the cursor. Display/keyboard are the chosen local recovery method; no offline network fallback is intended. See Kiosk.md for configuration and service management.
 - Root partition expansion and available space need checking on the actual device. Do not run broad package upgrades merely to make the environment newer.
 
 ## Python environment
@@ -45,7 +45,7 @@ The mount path in this example is a documentation placeholder, not a change to t
 
 ## Status monitor (historical implementation)
 
-A lightweight task viewer was developed to replace a more CPU-heavy Python monitor. Recovered implementation names: `/opt/pi-status/tasks.so` (compiled from `tasks.c`), `/opt/pi-status/status.py`, `pi-status.service`, port 8765. Desired behavior: resource usage, exclude system processes by default, show Python experiments by script name and arguments; classify `dropbear` and `sftp-server` as system tasks. A later wildcard-bind option was discussed. Port 8765 was reported listening on all IPv4 interfaces on the deployed target; firewall restrictions remain essential. Verify the actual installed revision and service configuration. This diagnostic monitor is not the final smart-home UI.
+A lightweight task viewer was developed to replace a more CPU-heavy Python monitor. Recovered implementation names: `/opt/pi-status/tasks.so` (compiled from `tasks.c`), `/opt/pi-status/status.py`, `pi-status.service`, port 8765. Desired behavior: resource usage, exclude system processes by default, show Python experiments by script name and arguments; classify `dropbear` and `sftp-server` as system tasks. A later wildcard-bind option was discussed. Port 8765 was verified listening on all IPv4 interfaces on the deployed target (H5); a request as kiosk to `http://127.0.0.1:8765` returned HTTP 200. Firewall restrictions remain essential. Verify the actual installed revision and service configuration. This diagnostic monitor is not the final smart-home UI.
 
 ## Images and reproducibility
 
@@ -90,3 +90,7 @@ uv pip install --python /path/to/existing/venv/bin/python pyserial
 ```
 
 Paths are placeholders; commands have not been executed on the Pi. The script runs until interrupted, prints events, and exits on serial exceptions. Import `ArduinoSensors` for separate algorithms, or extend `process_event`. Use one serial reader; avoid competing serial monitors. Opening the port may reset Arduino. No service installation or automatic startup is included.
+
+## Kiosk development handoff (2026-12-09)
+
+See [Kiosk.md](Kiosk.md) for the installed package versions, reproducible service and session configuration, security changes and benchmark methodology. `kiosk.service` starts at boot with `about:blank`; the existing diagnostic service at port 8765 is not the final application. Develop both presentation layers against shared backend logic, then choose the local endpoint and configure the session script with explicit approval. Test the actual page in Dillo, not only a workstation Chromium browser. Do not add a full desktop, JS runtime, broad privileges, new services or power settings merely to simplify development.

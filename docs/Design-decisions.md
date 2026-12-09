@@ -6,7 +6,7 @@ This is a decision register, not a list of mandatory implementation features. Da
 | --- | --- | --- | --- |
 | D01 | Required | Accessible IoT smart home with anti-tampering and data-theft prevention | S1 |
 | D02 | Required | Target supplied Pi 4 / 4 GB / 32 GB SD and Arduino Mega kit, rather than assuming Pi 5 capacity | S2, H4 |
-| D03 | Decided | One web UI for local touchscreen and remote management/user interaction | S3 |
+| D03 | Superseded by D17 | One identical web UI for local touchscreen and remote management/user interaction | S3 |
 | D04 | Decided | No full desktop environment, LightDM or LXDE session for the dedicated embedded interface | H4, Dec 9 |
 | D05 | Open | Web publication versus VPN publication; current VPN is for development access and does not settle product exposure | S3, H2–H4 |
 | D06 | Decided / verified baseline | DietPi, ZeroTier primary remote access, key-based SSH and restrictive inbound firewall | H2–H4 |
@@ -14,7 +14,7 @@ This is a decision register, not a list of mandatory implementation features. Da
 | D08 | Decided / verified | Workstation-local editor with on-demand SSHFS instead of Pi-hosted VS Code backend; no boot automount | H2, H4 |
 | D09 | Decided / verified environment | uv-managed Python 3.12 separate from system Python | H3, H4 |
 | D10 | Decided / historical | Lightweight status monitor with compiled task collection and Python web frontend; show Python script names/arguments, hide system processes by default | H2 |
-| D11 | Open | Pi touchscreen graphical renderer/browser and startup method | H4 |
+| D11 | Resolved by D18–D19 | Pi touchscreen graphical renderer/browser and startup method | H4, H5 |
 | D12 | Superseded by D15 | Arduino link, firmware and peripheral integration previously open | H4 |
 | D13 | Open | Camera access in uv Python 3.12; native dependency blocker | H4 |
 | D14 | Open | App framework, data model, assistive functionality, roles and security controls | S1–S3, no decision found |
@@ -39,3 +39,12 @@ Use an ID, date, status, decision, alternatives considered (if relevant), eviden
 
 - **D15 — Implemented in source, hardware unverified:** USB serial with newline-delimited JSON telemetry and text commands at 115200 baud. Basis: S4–S5 and user request for a Pi sensor reader. Network transport is not used in this implementation; final deployment validation remains open.
 - **D16 — Implemented in source, hardware unverified:** Arduino owns acquisition and relay execution; Pi owns future algorithms. Latest values are kept in RAM by `SensorData`; no persistence or automatic decisions. Basis: S4–S5. The RAM model is an implementation choice, not a final storage decision.
+
+## 2026-12-09 kiosk implementation
+
+- **D17 — Decided:** Two presentation layers, basic local server-rendered HTML/CSS and a modern remote web UI, sharing backend/state/control logic. Supersedes D03's identical-page assumption; no framework or URL selected. Basis: H5, user accepted basic local view to reduce overhead.
+- **D18 — Verified and accepted:** Dillo 3.0.5 + Xorg + Matchbox, no DE/display manager/compositor. Cog was tried and reported too CPU-heavy (25% typical, 40–50% peak; normalization/workload not established). Dillo's measured idle CPU 0.00%, interactive mean 0.79%, sampled peak 1.55%, PSS 99.45 MiB; user accepted overhead. Original proposed 50 MiB target exceeded; 128 MiB was suggested but not a binding target. NetSurf/LVGL were alternatives, not selected. Basis: H5.
+- **D19 — Verified:** Dedicated unprivileged `kiosk`, rootless PAM/logind session on tty8, root-owned session script and persistent `kiosk.service` enabled; blank page starts on boot and touch moves cursor. Restart/shutdown tested; intentional stop can report exit-code failure. Basis: H5.
+- **D20 — Verified configuration:** nftables output restriction for UID 1001 to loopback routing, Dropbear key-only/root-denied plus `ssh-access` group allowlist. External IPv4 rejection, normal dietpi access, local HTTP and positive/negative SSH checks observed; IPv6 rule configured but not separately tested. Basis: H5.
+- **D21 — Deferred:** User explicitly deferred display blanking/power settings and accepted present overhead without additional synthetic refresh tests. 1 Hz status refresh discussed; mechanism and actual workload measurements pending. Further memory tuning, cosmetic shutdown error and app-port-specific filtering are deferred. Basis: H5.
+- **D22 — Open:** Actual local frontend URL, authentication model, timed refresh implementation, backend integration and final remote publication. The kiosk remains on `about:blank` until the application is ready. Basis: H5.

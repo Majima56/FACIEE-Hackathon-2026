@@ -12,7 +12,7 @@ The brief does not specify disability categories, required recognition features,
 | --- | --- | --- |
 | Raspberry Pi | Pi 4, 4 GB RAM | DietPi portable image booted; see Progress |
 | Storage | 32 GB SD card | Verify usable space and partition expansion |
-| Display | 7-inch touchscreen for Pi | TTY display works; graphical UI pending |
+| Display | 7-inch touchscreen for Pi | Dillo kiosk boots and touch moves cursor; application frontend pending (H5) |
 | Camera | Raspberry Pi camera 2 | Camera stack integration pending; IMX219 mentioned in history, verify actual module |
 | Microcontroller | Arduino Mega with Wi-Fi shield | USB serial firmware and Python reader supplied; hardware validation pending |
 | Relay | Included in sensor list | Firmware control implemented; wiring and electrical safe state pending |
@@ -26,7 +26,7 @@ The supplied inventory is not a wiring specification. Exact component revisions,
 
 ## UI direction (S3)
 
-Use a web UI for system management and user interaction. Publish it over the web or over a VPN; that choice is unresolved. Use the same interface on the Raspberry Pi display for local access. Later history adds the decision to avoid a full desktop environment (H4).
+Use a web UI for system management and user interaction. Publish it over the web or over a VPN; that choice is unresolved. The original source calls for the same interface on the Raspberry Pi display for local access. Later decisions avoid a full desktop environment (H4) and refine the implementation to separate basic local and modern remote presentations backed by one application (H5); Dillo is selected and verified for local rendering. This does not change the contest source or settle remote publication.
 
 ## Scope boundaries
 

@@ -11,6 +11,8 @@ Snapshot reconstructed on **2026-12-09** from the three supplied project files a
 | `Architecture.md` | Current system boundaries and unresolved interface decisions |
 | `Design-decisions.md` | Decision register; adopted versus proposed |
 | `Development.md` | Preparation, runtime, workstation access and images |
+| `Kiosk.md` | Local touchscreen deployment, reproducibility, benchmarks and UI handoff |
+| `AI-Libraries-and-Models.md` | Prepared AI stack and developer reference |
 | `Security.md` | Contest security goals, baseline and verification gaps |
 | `Progress.md` | Last known status and remaining work |
 | `sources/` | Unmodified copies of the three supplied source files |
@@ -24,6 +26,7 @@ Snapshot reconstructed on **2026-12-09** from the three supplied project files a
 - **H2** — project history, 2026-12-07: DietPi network/security, status monitor, remote development and ZeroTier troubleshooting.
 - **H3** — project history, 2026-12-08: Python environment, runtime smoke testing, Pi 4 compatibility and backup images (some image commands/output continued on Dec 9).
 - **H4** — project history, 2026-12-09: confirmed smart-home brief, Pi 4 deployment, firewall/SSH checks, display, SSHFS and camera environment issues.
+- **H5** — project conversation, 2026-12-09: Dillo selection and actual Pi benchmarks, rootless Xorg/Matchbox session, persistent kiosk service, nftables UID isolation, Dropbear group allowlist, successful SSH/local HTTP tests and user-confirmed boot/touch operation. Includes pasted command output; no independent live inspection. H5 supersedes older renderer and single-presentation assumptions, but not the original contest brief or unresolved publication decision.
 
 History is reconstructed from available conversation excerpts and retrieved summaries, not a complete transcript or direct inspection of the live Pi. The original source files have priority for contest scope. Dates indicate evidence dates, not necessarily when software was first installed.
 

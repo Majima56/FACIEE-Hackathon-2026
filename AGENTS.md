@@ -10,6 +10,7 @@ Build an IoT smart-home system capable of assisting people with disabilities. Cy
 - `docs/Architecture.md`: current architectural direction, boundaries and open interfaces.
 - `docs/Design-decisions.md`: confirmed decisions and proposals that are not yet approved.
 - `docs/Development.md`: DietPi, Python, SSHFS, recovery and hardware constraints.
+- `docs/Kiosk.md`: verified touchscreen stack, reproduction procedure, performance and local frontend constraints; read before UI or kiosk work.
 - `docs/Security.md`: verified baseline, security requirements and remaining risks.
 - `docs/Progress.md`: last known state, blockers and next validation steps.
 - `docs/README.md`: source provenance and maintenance rules.
@@ -20,7 +21,7 @@ Read only the additional documents relevant to the task. Inspect the actual repo
 
 - Follow the user's chosen approach. Do not redesign subsystems, select frameworks, protocols or deployment models without a request or approval. Clearly distinguish proposals from decisions.
 - Keep runtime resource use low. Target Pi 4 / 4 GB, not the Pi 5 preparation board. Avoid unnecessary services, duplicate processes and desktop environments. Benchmark expensive operations on actual target hardware.
-- Use one web UI for remote and local interaction. The Pi touchscreen accesses that same interface; no full desktop environment is intended. Remote publication method and local renderer are not yet selected.
+- Use one shared web application/backend with separate local and remote presentation layers (D03 superseded by D17). Local touchscreen: Dillo 3.0.5, basic server-rendered HTML/CSS and ordinary forms/links; no JavaScript, Flexbox/Grid, WebSockets or live video. Remote UI may use modern browser features. Do not duplicate application logic or assume the local client can run the remote frontend. Keep the existing rootless Dillo/Xorg/Matchbox kiosk and its security controls; no full DE. Remote publication method, backend framework and final URLs remain open.
 - Preserve the system Python installation; use the existing uv-managed Python 3.12 environment for application experiments unless the user chooses otherwise. Check native ARM64 dependencies and package compatibility before changing versions.
 - Prefer native, maintainable mechanisms before adding scripts or wrappers. Verify commands, paths and flags; provide Fish-compatible commands when giving workstation shell instructions. Document non-trivial scripts: behavior, inputs/outputs, commands, paths, side effects and assumptions.
 - Keep changes narrowly scoped. Do not overwrite unrelated work, run broad upgrades, alter firewall/SSH access, install system services, flash devices or operate physical actuators without appropriate explicit authorization. Avoid destructive actions and preserve a recovery route.
@@ -38,3 +39,9 @@ Read only the additional documents relevant to the task. Inspect the actual repo
 ## Current acquisition implementation (2026-12-09)
 
 Preserve the supplied `arduinocode.ino` / `smart_home.py` USB serial contract documented in `docs/Architecture.md`. Arduino acquires data and executes relay commands; future decision logic belongs on the Pi. Use the existing uv environment for pyserial. Treat latest-value RAM state as potentially stale; RFID UID is not authentication. Hardware integration remains unverified. Do not replace the transport, introduce persistence or activate relay automation without user direction.
+
+## Current kiosk handoff (2026-12-09)
+
+Kiosk infrastructure is accepted and boot-tested. `kiosk.service` runs the root-owned `/usr/local/bin/kiosk-session` as the dedicated `kiosk` account via PAM/logind on `tty8`; Xorg display `:0`, Dillo currently opens `about:blank`. Touch input moves the pointer. The account has no sudo, a locked password, and is excluded from Dropbear's `ssh-access` allowlist. nftables rejects its directly routed non-loopback IPv4/IPv6 socket traffic; local HTTP is verified on the existing diagnostic port 8765, not a chosen application port. Do not assume loopback is an authentication boundary.
+
+Measured graphical overhead (four-core normalized): 0.00% sampled idle CPU, 0.79% average and 1.55% peak with input, 99.45 MiB combined process PSS. User accepted this. Use cached sensor/vision state for rendering; do not trigger inference or acquisition per HTTP request. A roughly 1 Hz dashboard refresh was discussed; Dillo lacks native timed refresh, so the mechanism is still open. Defer refresh benchmarking, power/display blanking changes, memory tuning, shutdown exit-code cleanup and port-specific loopback filtering. Do not change the service URL until the actual local frontend endpoint exists and is approved. See `docs/Kiosk.md` for precise scope and evidence.
