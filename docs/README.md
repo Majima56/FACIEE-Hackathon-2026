@@ -1,6 +1,12 @@
 # Hackathon 2026 — project context
 
-Snapshot reconstructed on **2026-12-09** from the three supplied project files and recoverable ChatGPT project history. Intended to make the project context portable to Codex and other contributors. This bundle documents the project; it does not install software or implement the application.
+Current scope clarification (2026-12-10): the UI at
+`~/Hackathon/2026/scripts/demo/` is a manually run example for inspiration, not
+the final implementation or a persistent service. Models remain separately at
+`~/Hackathon/2026/models/`. The demo-specific boot proposal was withdrawn;
+existing kiosk infrastructure is unchanged.
+
+Snapshot reconstructed on **2026-12-09** from the three supplied project files and recoverable ChatGPT project history, with subsequent source work recorded below. Intended to make the project context portable to Codex and other contributors. This documentation does not install software. The repository now includes a dashboard scaffold; see [Interfata/README.md](../Interfata/README.md).
 
 ## Reading order
 
@@ -42,3 +48,12 @@ Treat these documents as a version-controlled starting point. Add confirmed deci
 - **S5** — `smart_home.py`, supplied Python acquisition module inspected during this update.
 
 These are additional source-code evidence, not replacements for the original contest sources. Source implementation does not establish successful deployment. The archive retains its documentation-only layout; the two code files are referenced by name and are not duplicated here.
+
+## Dashboard source update — 2026-12-09
+
+The UI request added the implementation under `Interfata/`, a root `main.py` and
+small `core/` modules. `Arduino to Rasp/smart_home_pi_v2.py` is the actual repository
+path used for the supplied Python reader discussed in S5; the source is unchanged.
+The original contest sources remain unchanged. Live AI is not implemented;
+`core/vision.py` is a typed integration contract with opt-in synthetic demo data.
+Local software evidence and unresolved hardware/deployment work are in Progress.md.

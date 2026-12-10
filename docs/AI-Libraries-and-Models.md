@@ -8,6 +8,16 @@ This reference covers the AI stack prepared for the contest image, rather than e
 
 **Build baseline:** DietPi/Debian 13 ARM64; unified uv-managed CPython 3.12.16; no additional virtual environment is required for the prepared ML stack. The system Python is separate (3.13.5 in the build record). The prepared model tree was reported as 255 MiB. The image was subsequently booted on a Pi 4, but the Python environments were not yet tested on that board in the retrieved record.
 
+**2026-12-10 user clarification:** `py-ml` is the interactive alias for this
+managed interpreter, resolved from `~/.local/bin/python3.12` to
+`/home/dietpi/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu/bin/python3.12`.
+The user reports that package installation into this prepared interpreter
+requires `--break-system-packages`. Target it explicitly with `--python`; this
+does not authorize changing OS Python or upgrading the AI stack. Preserve the
+live installed versions as constraints and preview changes first, as documented
+in [Interfata/README.md](../Interfata/README.md). These are user-reported details,
+not an independently executed dependency audit.
+
 Run the following on the Pi (commands assume the `dietpi` account and the recorded project directory):
 
 ```sh
@@ -442,3 +452,13 @@ Use local inference and avoid storing or uploading raw video by default. Keep mo
 ### Evidence and limitations
 
 Project basis: `Contest-hardware.txt`, `Contest-objective.txt`, `UI-implementation-choices.txt`; prior December 8–9 image-build and boot records. External references above are upstream documentation consulted for API usage and candidate models. The full on-device model inventory and all 83 package entries were not accessible; use the local manifest and file listing to extend this reference. Some upstream documentation describes releases newer than the pinned environment. No live access to the Pi or measured performance was available. Treat all code as short integration examples, not tested production services.
+
+## Demo/model location clarification — 2026-12-10
+
+The user confirmed that the illustrative page is at
+`~/Hackathon/2026/scripts/demo/` while shared model assets stay at
+`~/Hackathon/2026/models/`. Do not copy model files into the demo to satisfy path
+assumptions. The demo CLI now uses that shared directory by default and supports
+`--models-dir` or explicit per-model paths. It is manually run for inspiration,
+not a persistent systemd application in its current state. This changes neither
+the prepared interpreter nor the installed AI package versions.

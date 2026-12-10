@@ -45,3 +45,45 @@ Preserve the supplied `arduinocode.ino` / `smart_home.py` USB serial contract do
 Kiosk infrastructure is accepted and boot-tested. `kiosk.service` runs the root-owned `/usr/local/bin/kiosk-session` as the dedicated `kiosk` account via PAM/logind on `tty8`; Xorg display `:0`, Dillo currently opens `about:blank`. Touch input moves the pointer. The account has no sudo, a locked password, and is excluded from Dropbear's `ssh-access` allowlist. nftables rejects its directly routed non-loopback IPv4/IPv6 socket traffic; local HTTP is verified on the existing diagnostic port 8765, not a chosen application port. Do not assume loopback is an authentication boundary.
 
 Measured graphical overhead (four-core normalized): 0.00% sampled idle CPU, 0.79% average and 1.55% peak with input, 99.45 MiB combined process PSS. User accepted this. Use cached sensor/vision state for rendering; do not trigger inference or acquisition per HTTP request. A roughly 1 Hz dashboard refresh was discussed; Dillo lacks native timed refresh, so the mechanism is still open. Defer refresh benchmarking, power/display blanking changes, memory tuning, shutdown exit-code cleanup and port-specific loopback filtering. Do not change the service URL until the actual local frontend endpoint exists and is approved. See `docs/Kiosk.md` for precise scope and evidence.
+
+## Target runtime and boot setup clarification (2026-12-10)
+
+User confirmed project location `/home/dietpi/Hackathon/2026/scripts/demo` and
+`py-ml` as the interactive alias for the unified uv-managed interpreter resolved
+to `/home/dietpi/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu/bin/python3.12`.
+Do not assume a project virtual environment. The user reports that installing into
+this prepared interpreter requires `--break-system-packages`: always target it
+explicitly, preserve existing AI versions with constraints and preview changes;
+never apply that flag to OS Python. Shell aliases cannot be used in systemd units.
+
+The reported launch command omitted `--serial-port`, so acquisition was disabled.
+The last pasted kiosk script starts Matchbox but omits the Dillo exec line; its
+installed service unit matches the documented baseline. Do not treat the demo
+path as the final kiosk endpoint or install this demo as a persistent service.
+The demo-specific boot proposal was withdrawn after the user clarified scope.
+
+## Live AI source handoff (2026-12-10)
+
+User reports real sensor-to-dashboard updates and successful standalone gesture
+and fall tests. `ai/` now integrates those tests into one headless rpicam-vid feed,
+MediaPipe gesture/pose inference, a pose-count estimate capped at four, and an
+experimental temporal fall rule with bounded geometric associations. Enable with
+`--vision`; shared models default to `~/Hackathon/2026/models/`, with
+`hands/gesture_recognizer.task` and `pose/pose_landmarker_lite.task` beneath it. The new models tree is user-supplied;
+do not overwrite/download/upgrade its assets or prepared AI packages. Both test
+scripts remain unchanged. Rotation defaults to 0; the fall test uses 90 degrees
+counterclockwise and user confirmation is still pending. Source/mock-runtime
+checks pass, but combined native inference, latency and resource use on the Pi
+remain unverified. Missing/slow pose data is unknown, not safety. No streaming,
+persistence, actuation or kiosk changes were added. See ai/README.md.
+
+## Demo scope and model layout correction (2026-12-10)
+
+The user clarified that `~/Hackathon/2026/scripts/demo/` is a demo for inspiration,
+not the final implementation and not a persistent systemd deployment in its
+current state. Shared models live at `~/Hackathon/2026/models/`, outside the demo.
+Keep them there. Use `--models-dir` or explicit per-model CLI paths when needed;
+never infer their location from the demo checkout. The previous `deploy/` assets
+and `core/systemd.py` were removed from the working tree; no target units were
+installed/changed by the agent. Preserve the existing persistent kiosk service.
+Do not promote demo implementation choices to final application decisions.
