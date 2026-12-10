@@ -30,6 +30,6 @@
   <p>Source: {{ dashboard.vision_source }}. Fall indications are experimental; verify in person. Missing or stale data does not mean a person is safe.</p>
   <p>Page snapshot (UTC): {{ dashboard.generated_at }}</p>
   {% if operator %}<p>Signed in as {{ operator }}</p><form action="/logout" method="post"><p><input type="submit" value="Sign out"></p></form>{% endif %}
-  <p><a href="/?view=modern">Modern browser view</a></p>
+  <p><a href="/?view=modern">Modern browser view</a> &nbsp; <a href="/history">Event history</a></p>
 </body>
 </html>

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from threading import Lock
 import hashlib
 import hmac
+import logging
 import time
 import math
 
@@ -21,10 +22,15 @@ CARD_FINGERPRINT_TTL = 15
 
 
 class StateStore:
-    def __init__(self, *, demo=False, clock=time.monotonic, source='serial'):
+    def __init__(self, *, demo=False, clock=time.monotonic, source='serial',
+                 observers=()):
         self.demo = demo
         self.source = 'demo' if demo else source
         self._clock = clock
+        self._observers = tuple(observers)
+        for observer in self._observers:
+            if not callable(observer):
+                raise TypeError("Observers must be callable")
         self._lock = Lock()
         self._connected = False
         self._last_event = None
@@ -57,12 +63,25 @@ class StateStore:
             return self._last_card_fp
 
     def set_connected(self, connected):
+        transition = None
         with self._lock:
             # A new acquisition session must not revive old PIR/relay data.
             if connected and not self._connected:
                 self._readings.clear()
                 self._last_event = None
+            if bool(connected) != self._connected:
+                transition = bool(connected)
             self._connected = connected
+        if transition is not None:
+            self._notify(kind="link",
+                         value="connected" if transition else "disconnected")
+
+    def _notify(self, **fields):
+        for observer in self._observers:
+            try:
+                observer(**fields)
+            except Exception:
+                logging.exception("State observer failed")
 
     def on_sensor_event(self, event, *, age_seconds=0):
         """Acquisition callback. Invalid events do not refresh timestamps."""
@@ -89,13 +108,40 @@ class StateStore:
                                                   hashlib.sha256).hexdigest()
                     self._last_card_at = self._clock()  # receipt time, not event time
             self._last_event = now if self._last_event is None else max(self._last_event, now)
+            notification = self._event_notification(event, updates)
+        if notification is not None:
+            notification["age_seconds"] = age_seconds
+            self._notify(**notification)
         return True
+
+    @staticmethod
+    def _event_notification(event, updates):
+        """Human-readable summary of an admitted event; RFID UIDs never included."""
+        kind = event["type"]
+        if kind == "dht":
+            if event.get("error") == 1:
+                return {"kind": kind, "value": "read error"}
+            return {"kind": kind,
+                    "value": f"{updates['temperature']:.1f} \u00b0C \u00b7 {updates['humidity']:.0f} %"}
+        if kind == "gas":
+            return {"kind": kind, "value": str(updates["gas_raw"])}
+        if kind == "pir":
+            return {"kind": kind, "value": "motion" if updates["motion"] else "clear"}
+        if kind == "relay":
+            return {"kind": kind, "value": "on" if updates["relay_on"] else "off"}
+        if kind == "rfid":
+            return {"kind": kind, "value": "card scanned"}
+        if kind == "boot":
+            return {"kind": kind, "value": "device reboot"}
+        return None
 
     def set_vision_status(self, status, message):
         if status not in ('starting', 'error', 'unavailable'):
             raise ValueError('Invalid vision lifecycle status')
         with self._lock:
             self._vision_status, self._vision_message = status, message
+        if status == 'error':
+            self._notify(kind='vision', key='status', value='error', detail=message)
 
     def publish_vision(self, result: VisionResult, *, captured_at=None):
         """Publish a result; optional monotonic frame time includes inference age.
@@ -109,9 +155,13 @@ class StateStore:
             if captured_at is not None and (type(captured_at) not in (int, float)
                     or not 0 <= captured_at <= now or not math.isfinite(captured_at)):
                 raise ValueError('Frame time must be finite, monotonic and not in the future')
+            previous_fall = self._vision['possible_fall'] if self._vision else None
             self._vision = asdict(result)
             self._vision_at = now if captured_at is None else captured_at
             self._vision_status, self._vision_message = 'current', None
+            fall_onset = result.possible_fall is True and previous_fall is not True
+        if fall_onset:
+            self._notify(kind='vision', key='fall', value='possible fall detected')
 
     def snapshot(self):
         with self._lock:

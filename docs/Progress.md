@@ -305,3 +305,14 @@ Executed on the workstation with the isolated CPython 3.12.16: 63/63 tests pass
 on macOS — environmental, unrelated. `tests/test_arduino` still not runnable on
 macOS (PTY suite). Not executed on the Pi; Dillo cookie acceptance and the physical
 card flow remain unverified on target.
+
+## Event history handoff — 2026-12-10
+
+Implemented in source and locally tested (86/86 unit tests; demo-mode loopback
+smoke test of `/`, `/?view=basic`, `/history`, `/api/history`): bounded SQLite
+event history so restarts no longer erase observations. State observers feed
+`core/history.py`; the dashboard gained an authenticated history page and JSON
+endpoint. No target-system validation has been performed; the default database
+path is `~/.local/state/hearth/history.db`. Demo mode intentionally records
+nothing. Remaining: run on the Pi with `--iot-device`, confirm write behavior
+on the SD card, and decide retention beyond the 10000-row cap.

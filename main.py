@@ -9,6 +9,7 @@ import re
 from ai.worker import VisionWorker
 from core.arduino import ArduinoWorker
 from core.demo import DemoWorker
+from core.history import HistoryStore, default_path
 from core.iot import DEFAULT_DEVICE, DEFAULT_SOCKET, IoTWorker
 from core.server import serve
 from core.state import StateStore
@@ -43,6 +44,10 @@ def parse_args(argv=None):
                         help='Counterclockwise image rotation in degrees (default: 0)')
     parser.add_argument('--vision-fps', type=float, default=3,
                         help='Maximum inference cycles/second (default: 3; capture is 10 FPS)')
+    parser.add_argument('--history-path', type=Path, default=default_path(),
+                        help='SQLite event history file (default: XDG state dir)')
+    parser.add_argument('--no-history', action='store_true',
+                        help='Disable event history recording for this run')
     args = parser.parse_args(argv)
     if args.iot_device is not None and not re.fullmatch(r'[A-Za-z0-9_-]{1,48}', args.iot_device):
         parser.error('--iot-device must be a device ID of 1–48 letters, digits, underscores or hyphens')
@@ -64,7 +69,16 @@ def parse_args(argv=None):
 def main():
     args = parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    state = StateStore(demo=args.demo, source='iot' if args.iot_device else 'serial')
+    history = None
+    observers = ()
+    if args.no_history:
+        logging.info("Event history is disabled for this run")
+    else:
+        history = HistoryStore(args.history_path)
+        if not args.demo:
+            observers = (history.record,)
+    state = StateStore(demo=args.demo, source='iot' if args.iot_device else 'serial',
+                       observers=observers)
     worker = (DemoWorker(state) if args.demo else
               IoTWorker(state, args.iot_device, socket_path=args.iot_socket) if args.iot_device else
               ArduinoWorker(state, args.serial_port) if args.serial_port else None)
@@ -77,8 +91,12 @@ def main():
     elif not args.demo:
         logging.warning('AI processing is disabled; pass --vision to use the shared model directory')
     # One process, one acquisition worker, one camera, no reloader.
-    serve(create_app(state, setup_store=SetupStore(args.setup_path)),
-          host=args.host, port=args.port, workers=workers)
+    try:
+        serve(create_app(state, setup_store=SetupStore(args.setup_path), history=history),
+              host=args.host, port=args.port, workers=workers)
+    finally:
+        if history is not None:
+            history.close()
 
 
 if __name__ == "__main__":

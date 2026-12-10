@@ -20,5 +20,20 @@ class ModelPathTests(unittest.TestCase):
         self.assertEqual(args.pose_model, Path('/shared/models/pose/pose_landmarker_lite.task'))
 
 
+class HistoryArgTests(unittest.TestCase):
+    def test_history_defaults_and_disable(self):
+        with patch.dict('os.environ', {}, clear=True):
+            with patch('main.Path.home', return_value=Path('/home/dietpi')):
+                args = parse_args([])
+        self.assertEqual(args.history_path,
+                         Path('/home/dietpi/.local/state/hearth/history.db'))
+        self.assertFalse(args.no_history)
+
+    def test_history_overrides(self):
+        args = parse_args(['--no-history', '--history-path', '/tmp/h.db'])
+        self.assertTrue(args.no_history)
+        self.assertEqual(args.history_path, Path('/tmp/h.db'))
+
+
 if __name__ == '__main__':
     unittest.main()
