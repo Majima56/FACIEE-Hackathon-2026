@@ -11,36 +11,36 @@
 <!-- Existing correct locations retained: left entrance RFID; central PIR, fan and light -->
 <button class="pin sensor" style="left:5.5%;top:39%" data-info="RFID reader — retained at the front entrance on the left wall."><i class="dot"></i>RFID</button>
 <button class="pin central" style="left:49%;top:51%" data-info="PIR motion sensor — retained in the centre of the room; controls the ceiling light."><i class="dot"></i>PIR</button>
-<button class="pin central" style="left:56%;top:45%" data-info="Ceiling fan — retained in the centre; DHT12 temperature control via relay."><i class="dot"></i>FAN</button>
+<button class="pin central" style="left:56%;top:45%" data-info="Ceiling fan — retained in the centre; DHT11 temperature control via relay."><i class="dot"></i>FAN</button>
 <button class="pin central" style="left:44%;top:58%" data-info="Ceiling light — retained in the centre; switched by PIR motion."><i class="dot"></i>LIGHT</button>
 <!-- Heater 1 directly on right-wall segment above the right-hand door -->
 <button class="pin heater" style="left:96.5%;top:29%" data-info="HEATER 1 — placed directly over the right wall drawing, on the wall section above the door. It may overlap the wall line."><i class="dot"></i>HEATER 1</button>
 <!-- Only three sockets: socket 1 between heater 1 and sofa; socket 2 left of sofa; socket 3 right of TV -->
 <button class="pin socket" style="left:91%;top:19%" data-info="SOCKET 1 — between Heater 1 on the right wall and the sofa."><i class="dot"></i>SOCKET 1</button>
-<button class="pin socket" style="left:47%;top:20%" data-info="SOCKET 2 — retained at the sofa-side socket position; DHT12 label is immediately above it."><i class="dot"></i>SOCKET 2</button>
-<button class="pin sensor" style="left:47%;top:14%" data-info="DHT12 — label positioned slightly above SOCKET 2. Simulated temperature and humidity source for both heaters and the fan."><i class="dot"></i>DHT12</button>
+<button class="pin socket" style="left:47%;top:20%" data-info="SOCKET 2 — retained at the sofa-side socket position; DHT11 label is immediately above it."><i class="dot"></i>SOCKET 2</button>
+<button class="pin sensor" style="left:47%;top:14%" data-info="DHT11 — label positioned slightly above SOCKET 2. Simulated temperature and humidity source for both heaters and the fan."><i class="dot"></i>DHT11</button>
 <!-- Heater 2 directly on bottom-wall drawing and left of TV -->
 <button class="pin heater" style="left:43%;top:96.5%" data-info="HEATER 2 — placed directly on the bottom wall drawing, to the left of the TV; intentionally allowed to overlap the wall line."><i class="dot"></i>HEATER 2</button>
 <button class="pin socket" style="left:84.5%;top:91%" data-info="SOCKET 3 — this is the former SOCKET 4, to the right of the TV. There is no separate SOCKET 3 at the right side of the sofa."><i class="dot"></i>SOCKET 3</button>
 <button class="pin board" style="left:84.5%;top:97%" data-info="MEGA + RELAY — positioned slightly below SOCKET 3. Virtual Arduino Mega controller and relay module."><i class="dot"></i>MEGA + RELAY</button>
-</div></div><div class="legend">Green = DHT12 / sensor · Amber = heater · Blue = socket · Purple = Arduino Mega + relay · Central PIR, fan, light and left-side RFID retained.</div></section>
+</div></div><div class="legend">Green = DHT11 / sensor · Amber = heater · Blue = socket · Purple = Arduino Mega + relay · Central PIR, fan, light and left-side RFID retained.</div></section>
 <aside class="side">
-<section class="panel"><div class="bar"><b>LIVE SENSOR READINGS</b><span class="state on">SIMULATOR ONLINE</span></div><div class="stats"><div class="stat"><small>DHT12 · TEMPERATURE</small><strong id="tempOut">24.0°C</strong></div><div class="stat"><small>DHT12 · HUMIDITY</small><strong id="humOut">48%</strong></div><div class="stat"><small>PIR · MOTION</small><strong id="pirOut">CLEAR</strong></div><div class="stat"><small>RFID · FRONT DOOR</small><strong id="doorOut">LOCKED</strong></div></div></section>
+<section class="panel"><div class="bar"><b>LIVE SENSOR READINGS</b><span class="state on">SIMULATOR ONLINE</span></div><div class="stats"><div class="stat"><small>DHT11 · TEMPERATURE</small><strong id="tempOut">24.0°C</strong></div><div class="stat"><small>DHT11 · HUMIDITY</small><strong id="humOut">48%</strong></div><div class="stat"><small>PIR · MOTION</small><strong id="pirOut">CLEAR</strong></div><div class="stat"><small>RFID · FRONT DOOR</small><strong id="doorOut">LOCKED</strong></div></div></section>
 <section class="panel"><div class="bar"><b>SIMULATED SENSORS</b></div><div class="controls">
-<div class="ctrl"><div class="line"><b>DHT12 temperature</b><b id="tempLabel">24.0°C</b></div><div class="desc">Shared room temperature used by both heater thermostats and the fan.</div><input id="temp" type="range" min="10" max="35" step=".5" value="24"></div>
-<div class="ctrl"><div class="line"><b>DHT12 humidity</b><b id="humLabel">48%</b></div><input id="hum" type="range" min="20" max="85" value="48"></div>
+<div class="ctrl"><div class="line"><b>DHT11 temperature</b><b id="tempLabel">24.0°C</b></div><div class="desc">Shared room temperature used by both heater thermostats and the fan.</div><input id="temp" type="range" min="10" max="35" step=".5" value="24"></div>
+<div class="ctrl"><div class="line"><b>DHT11 humidity</b><b id="humLabel">48%</b></div><input id="hum" type="range" min="20" max="85" value="48"></div>
 <div class="ctrl"><div class="line"><b>PIR motion detector</b><label><input id="pir" class="switch" type="checkbox"> <span id="pirLabel" class="state">CLEAR</span></label></div><div class="desc">Motion detection switches the ceiling light on while PIR automation is enabled.</div></div>
 <div class="ctrl"><b>RFID card reader · front door</b><div class="desc">Simulate an accepted or rejected card.</div><div class="buttons"><button class="good" id="valid">Valid card</button><button class="bad" id="invalid">Invalid card</button></div></div>
 </div></section>
 <section class="panel"><div class="bar"><b>ACTUATORS · RELAY OUTPUTS</b></div><div class="controls">
 <div class="ctrl"><div class="line"><b>Heater 1 · right wall</b><span id="h1State" class="state">OFF</span></div><div class="desc">ON below 20°C · OFF at 22°C or above.</div><label class="line"><span class="muted">Automatic thermostat</span><input id="h1Auto" class="switch" type="checkbox" checked></label><label class="line"><span class="muted">Manual relay override</span><input id="h1Manual" class="switch" type="checkbox"></label></div>
 <div class="ctrl"><div class="line"><b>Heater 2 · bottom wall</b><span id="h2State" class="state">OFF</span></div><div class="desc">ON below 19°C · OFF at 21°C or above.</div><label class="line"><span class="muted">Automatic thermostat</span><input id="h2Auto" class="switch" type="checkbox" checked></label><label class="line"><span class="muted">Manual relay override</span><input id="h2Manual" class="switch" type="checkbox"></label></div>
-<div class="ctrl"><div class="line"><b>Ceiling fan</b><span id="fanState" class="state">OFF</span></div><div class="desc">ON above 27°C · OFF below 25°C.</div><label class="line"><span class="muted">DHT12 automatic control</span><input id="fanAuto" class="switch" type="checkbox" checked></label><label class="line"><span class="muted">Manual relay override</span><input id="fanManual" class="switch" type="checkbox"></label></div>
+<div class="ctrl"><div class="line"><b>Ceiling fan</b><span id="fanState" class="state">OFF</span></div><div class="desc">ON above 27°C · OFF below 25°C.</div><label class="line"><span class="muted">DHT11 automatic control</span><input id="fanAuto" class="switch" type="checkbox" checked></label><label class="line"><span class="muted">Manual relay override</span><input id="fanManual" class="switch" type="checkbox"></label></div>
 <div class="ctrl"><div class="line"><b>Ceiling light</b><span id="lightState" class="state">OFF</span></div><div class="desc">PIR motion control.</div><label class="line"><span class="muted">PIR automation</span><input id="lightAuto" class="switch" type="checkbox" checked></label><label class="line"><span class="muted">Manual light switch</span><input id="lightManual" class="switch" type="checkbox"></label></div>
 </div></section>
-<section class="panel"><div class="bar"><b>EVENT LOG</b><button id="clear">Clear</button></div><div class="log" id="log"><div>System booted — virtual Arduino Mega, DHT12, PIR, RFID and relay outputs ready.</div></div></section>
+<section class="panel"><div class="bar"><b>EVENT LOG</b><button id="clear">Clear</button></div><div class="log" id="log"><div>System booted — virtual Arduino Mega, DHT11, PIR, RFID and relay outputs ready.</div></div></section>
 </aside></div>
-<div class="foot">Placement corrections: exactly three sockets; no socket to the right of the sofa. SOCKET 3 is the former SOCKET 4 at the right of the TV. DHT12 is above SOCKET 2; MEGA + RELAY is below SOCKET 3. Both heaters are overlaid on the wall drawings, not placed inside the room. All devices are simulated; never connect heaters directly to Arduino pins.</div>
+<div class="foot">Placement corrections: exactly three sockets; no socket to the right of the sofa. SOCKET 3 is the former SOCKET 4 at the right of the TV. DHT11 is above SOCKET 2; MEGA + RELAY is below SOCKET 3. Both heaters are overlaid on the wall drawings, not placed inside the room. All devices are simulated; never connect heaters directly to Arduino pins.</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);let s={t:24,h:48,pir:false,door:false,h1:false,h2:false,fan:false,light:false},doorTimer;
@@ -57,8 +57,8 @@ function automation(){
  if($('fanAuto').checked){if(s.t>27)s.fan=true;else if(s.t<25)s.fan=false}else s.fan=$('fanManual').checked;
  s.light=$('lightAuto').checked?s.pir:$('lightManual').checked;update();
 }
-$('temp').oninput=e=>{s.t=+e.target.value;automation();log('DHT12 temperature updated to '+s.t.toFixed(1)+'°C; thermostat logic evaluated.')};
-$('hum').oninput=e=>{s.h=+e.target.value;update();log('DHT12 humidity updated to '+s.h+'%.')};
+$('temp').oninput=e=>{s.t=+e.target.value;automation();log('DHT11 temperature updated to '+s.t.toFixed(1)+'°C; thermostat logic evaluated.')};
+$('hum').oninput=e=>{s.h=+e.target.value;update();log('DHT11 humidity updated to '+s.h+'%.')};
 $('pir').onchange=e=>{s.pir=e.target.checked;automation();log(s.pir?'PIR motion detected; ceiling light relay ON.':'PIR clear; ceiling light relay OFF.')};
 $('valid').onclick=()=>{s.door=true;update();log('RFID access granted; front door unlocked for 8 seconds.');clearTimeout(doorTimer);doorTimer=setTimeout(()=>{s.door=false;update();log('Front door relocked.')},8000)};
 $('invalid').onclick=()=>log('RFID access denied; front door remains locked.');
