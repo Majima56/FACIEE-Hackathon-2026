@@ -4,6 +4,8 @@ from copy import deepcopy
 from dataclasses import asdict
 from datetime import datetime, timezone
 from threading import Lock
+import hashlib
+import hmac
 import time
 import math
 
@@ -14,6 +16,8 @@ SENSOR_KEYS = ("temperature", "humidity", "gas_raw", "motion", "rfid_seen", "rel
 PERIODIC_TTL = {"temperature": 8, "humidity": 8, "gas_raw": 5}
 LINK_TTL = 8
 VISION_TTL = 5
+# How long after a scan the card may be used to start a local (loopback) session.
+CARD_FINGERPRINT_TTL = 15
 
 
 class StateStore:
@@ -29,6 +33,28 @@ class StateStore:
         self._vision_at = None
         self._vision_status = 'unavailable'
         self._vision_message = 'AI processing is disabled'
+        # RFID local-login support: the key is the per-install pepper from the
+        # operator setup record. Only an HMAC fingerprint of the UID is kept,
+        # never the UID itself; the public snapshot still shows presence only.
+        self._card_key = None
+        self._last_card_fp = None
+        self._last_card_at = None
+
+    def set_card_key(self, key):
+        """Install the per-install pepper used to fingerprint scanned cards."""
+        if not isinstance(key, (bytes, bytearray)) or len(key) < 16:
+            raise ValueError("Card key must be at least 16 bytes")
+        with self._lock:
+            self._card_key = bytes(key)
+
+    def last_card_fingerprint(self, max_age=CARD_FINGERPRINT_TTL):
+        """HMAC fingerprint of the most recently scanned card, if still fresh."""
+        with self._lock:
+            if self._last_card_fp is None or self._card_key is None:
+                return None
+            if self._clock() - self._last_card_at > max_age:
+                return None
+            return self._last_card_fp
 
     def set_connected(self, connected):
         with self._lock:
@@ -56,6 +82,12 @@ class StateStore:
                     continue
                 self._readings[key] = {"value": value, "at": now,
                                        "error": event["type"] == "dht" and value is None}
+            if event["type"] == "rfid" and self._card_key is not None:
+                uid = event.get("uid")
+                if isinstance(uid, str):
+                    self._last_card_fp = hmac.new(self._card_key, uid.encode("ascii"),
+                                                  hashlib.sha256).hexdigest()
+                    self._last_card_at = self._clock()  # receipt time, not event time
             self._last_event = now if self._last_event is None else max(self._last_event, now)
         return True
 

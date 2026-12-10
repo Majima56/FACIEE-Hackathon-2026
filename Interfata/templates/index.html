@@ -34,7 +34,7 @@
   <main id="overview">
     <header class="page-header">
       <div><p class="eyebrow">YOUR CONNECTED SPACE</p><h1>Home overview<span>.</span></h1><p class="intro">A clear view of your sensors and AI observations.</p></div>
-      <div class="header-actions"><span class="mode-label">{{ 'Demo mode' if dashboard.demo else 'Read-only dashboard' }}</span><button type="button" id="refresh">Refresh now</button></div>
+      <div class="header-actions"><span class="mode-label">{{ 'Demo mode' if dashboard.demo else 'Read-only dashboard' }}</span>{% if operator %}<span class="mode-label">Signed in as {{ operator }}</span><form action="/logout" method="post"><button type="submit">Sign out</button></form>{% endif %}<button type="button" id="refresh">Refresh now</button></div>
     </header>
     {% if dashboard.demo %}<div class="notice demo-notice"><strong>Demo mode</strong> All readings and detections are simulated. No hardware is connected.</div>{% endif %}
     <noscript><div class="notice">Automatic updates need JavaScript. This is a snapshot; <a href="/?view=modern">reload readings</a> or use the <a href="/?view=basic">basic view</a>.</div></noscript>

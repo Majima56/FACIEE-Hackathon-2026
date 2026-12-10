@@ -137,3 +137,21 @@ failures can still mean uncertain execution; suppression is not durable and no
 command-expiry policy exists. Network failure leaves the existing desired relay
 state; startup off is not a certified safe state. No automation, persistence,
 key changes, service configuration or real hardware operation was performed.
+
+## Operator auth boundary — 2026-12-10 (workstation implementation)
+
+New access gate (D31): after first-run `/setup`, all routes require a session —
+PIN sign-in from anywhere, RFID card sign-in only from loopback, native Basic Auth
+as the Dillo fallback. The setup record (`~/.config/hearth/setup.json`, 0600)
+stores a scrypt PIN hash and an HMAC-SHA256 card fingerprint under a random
+per-install pepper; raw UID/PIN never hit disk, logs or `/api/state`. Sessions are
+in-memory scoped tokens in an HttpOnly cookie (8 h); restart ends them. Failure
+limiter: 10 failures / 5 min in-process → 429 (restart resets it; it bounds but
+does not stop distributed guessing). This deliberately revises "RFID UID is not
+authentication" for the *local physical* path only, with mitigations: hashed
+storage, loopback-only card sessions, PIN as the remote credential. RC522 cloning
+and reader-protocol risks remain unverified; card loss = delete record and re-run
+setup. Dillo cookie support is config-dependent (`~/.dillo/dillorc`) and untested
+on target; if left disabled, the kiosk uses Basic Auth (PIN). Transport for remote
+access remains a publication prerequisite (TLS or VPN-only). Not yet executed on
+the Pi.

@@ -1,23 +1,211 @@
-"""Read-only HTTP application. Creating it never opens hardware or starts workers."""
+"""HTTP application. Creating it never opens hardware or starts workers.
 
-from flask import Flask, jsonify, render_template, request
+Access model (user-directed, 2026-12-10): before the first-run setup record
+exists, everything is open (bootstrap). After setup, every route requires an
+operator session — a PIN login from anywhere (laptop/remote) or an RFID card
+login from loopback only (the Pi touchscreen). Dillo without working cookies
+falls back to a native HTTP Basic challenge with the same name+PIN.
+"""
 
-from core.state import StateStore
+from flask import Flask, Response, jsonify, redirect, render_template, request
+
+from core.state import CARD_FINGERPRINT_TTL, StateStore
+from Interfata.auth import (COOKIE_NAME, REALM, SESSION_TTL, FailureLimiter,
+                            SessionStore, card_fingerprint_valid,
+                            credentials_valid, is_loopback)
 from Interfata.presentation import dashboard_view
+from Interfata.setup import SetupStore, ValidationError, validate
 
 
-def create_app(state=None):
+def create_app(state=None, setup_store=None, limiter=None, sessions=None):
     app = Flask(__name__)
     store = state if state is not None else StateStore()
     app.extensions["state_store"] = store
+    # SetupStore construction touches no disk; I/O happens on requests only.
+    app.extensions["setup_store"] = setup_store if setup_store is not None else SetupStore()
+    app.extensions["auth_limiter"] = limiter if limiter is not None else FailureLimiter()
+    app.extensions["sessions"] = sessions if sessions is not None else SessionStore()
+
+    def wants_basic():
+        view = request.args.get("view")
+        return view == "basic" or (view != "modern" and
+                                   "dillo" in request.user_agent.string.lower())
+
+    def operator_record():
+        setup_store = app.extensions["setup_store"]
+        if not setup_store.exists():
+            return None
+        return setup_store.load()
+
+    def install_card_key(record):
+        if record and record.get("pepper"):
+            try:
+                store.set_card_key(bytes.fromhex(record["pepper"]))
+            except ValueError:
+                pass
+
+    def unauthorized():
+        if wants_basic():
+            # Native Basic challenge: the fallback for Dillo when cookies are off.
+            response = Response(
+                "<!doctype html><title>Hearth</title>"
+                "<p>Operator authentication required.</p>", 401)
+            response.headers["WWW-Authenticate"] = f'Basic realm="{REALM}", charset="UTF-8"'
+            return response
+        if request.path == "/api/state":
+            return jsonify({"error": "authentication required"}), 401
+        if request.method == "GET":
+            return redirect("/login")
+        return Response(
+            "<!doctype html><title>Hearth</title>"
+            "<p>Operator authentication required.</p>", 401)
+
+    def too_many():
+        response = Response(
+            "<!doctype html><title>Hearth</title>"
+            "<p>Too many failed attempts. Try again later.</p>", 429)
+        response.headers["Retry-After"] = str(app.extensions["auth_limiter"].retry_after())
+        return response
+
+    @app.before_request
+    def require_operator():
+        record = operator_record()
+        if record is None:
+            return None  # bootstrap: setup and dashboard stay open pre-setup
+        if request.path in ("/login", "/login/card", "/logout", "/setup"):
+            return None  # auth endpoints enforce themselves (scope, card freshness)
+        install_card_key(record)
+        limiter = app.extensions["auth_limiter"]
+        if limiter.blocked():
+            return too_many()
+        scope = app.extensions["sessions"].valid(request.cookies.get(COOKIE_NAME))
+        if scope == "pin":
+            return None
+        if scope == "card" and is_loopback(request.remote_addr):
+            return None  # card sessions never leave the device
+        auth = request.authorization
+        if auth is not None and auth.username is not None:
+            if credentials_valid(record, auth.username, auth.password):
+                limiter.record_success()
+                return None
+            limiter.record_failure()
+        return unauthorized()
 
     @app.get("/")
     def index():
-        view = request.args.get("view")
-        basic = view == "basic" or (view != "modern" and
-                                    "dillo" in request.user_agent.string.lower())
+        basic = wants_basic()
+        record = operator_record()
         return render_template("basic.html" if basic else "index.html",
-                               dashboard=dashboard_view(store.snapshot()))
+                               dashboard=dashboard_view(store.snapshot()),
+                               operator=record["name"] if record else None)
+
+    @app.route("/setup", methods=["GET", "POST"])
+    def setup():
+        basic = wants_basic()
+        template = "setup_basic.html" if basic else "setup.html"
+        setup_store = app.extensions["setup_store"]
+        if setup_store.exists():
+            # First-run only: a reachable listener must not overwrite the account.
+            # Delete the record file locally to re-run setup.
+            if request.method == "POST":
+                return render_template(template, already=True), 409
+            return redirect("/")
+        if request.method == "GET":
+            return render_template(template, errors={}, values={}, card=False)
+
+        values = {"name": request.form.get("name", ""),
+                  "pin": request.form.get("pin", ""),
+                  "confirm": request.form.get("confirm", "")}
+        _, _, errors = validate(values["name"], values["pin"])
+        if "pin" not in errors and values["pin"] != values["confirm"]:
+            errors["confirm"] = "The PINs do not match."
+        card_fp = None
+        wants_card = request.form.get("register_card") == "1"
+        if wants_card:
+            card_fp = store.last_card_fingerprint(max_age=CARD_FINGERPRINT_TTL)
+            if card_fp is None:
+                errors["card"] = "No card scanned in the last seconds — tap it on the reader and retry."
+        if errors:
+            return render_template(template, errors=errors, values=values,
+                                   card=wants_card), 400
+        try:
+            setup_store.save(values["name"], values["pin"], card_fingerprint=card_fp)
+        except ValidationError as exc:
+            return render_template(template, errors=dict(exc.errors), values=values,
+                                   card=wants_card), 400
+        install_card_key(setup_store.load())
+        return redirect("/login" if not wants_basic() else "/?view=basic")
+
+    @app.get("/login")
+    def login_form():
+        record = operator_record()
+        if record is None:
+            return redirect("/setup")
+        if app.extensions["sessions"].valid(request.cookies.get(COOKIE_NAME)):
+            return redirect("/")
+        install_card_key(record)
+        return render_template("login.html", error=None,
+                               card_registered=bool(record.get("card_hmac")),
+                               local=is_loopback(request.remote_addr))
+
+    @app.post("/login")
+    def login_pin():
+        record = operator_record()
+        if record is None:
+            return redirect("/setup")
+        limiter = app.extensions["auth_limiter"]
+        if limiter.blocked():
+            return too_many()
+        name = request.form.get("name", "")
+        pin = request.form.get("pin", "")
+        if credentials_valid(record, name, pin):
+            limiter.record_success()
+            token = app.extensions["sessions"].create("pin")
+            response = redirect("/")
+            response.set_cookie(COOKIE_NAME, token, max_age=SESSION_TTL,
+                                httponly=True, samesite="Lax", path="/",
+                                secure=request.is_secure)
+            return response
+        limiter.record_failure()
+        return render_template("login.html", error="Wrong name or PIN.",
+                               card_registered=bool(record.get("card_hmac")),
+                               local=is_loopback(request.remote_addr)), 401
+
+    @app.post("/login/card")
+    def login_card():
+        record = operator_record()
+        if record is None:
+            return redirect("/setup")
+        # The card is a physical, local credential: only the Pi itself may use it.
+        if not is_loopback(request.remote_addr):
+            return Response(
+                "<!doctype html><title>Hearth</title>"
+                "<p>Card login is only available on the device.</p>", 403)
+        limiter = app.extensions["auth_limiter"]
+        if limiter.blocked():
+            return too_many()
+        install_card_key(record)
+        fingerprint = store.last_card_fingerprint(max_age=CARD_FINGERPRINT_TTL)
+        if card_fingerprint_valid(record, fingerprint):
+            limiter.record_success()
+            token = app.extensions["sessions"].create("card")
+            response = redirect("/")
+            response.set_cookie(COOKIE_NAME, token, max_age=SESSION_TTL,
+                                httponly=True, samesite="Lax", path="/",
+                                secure=request.is_secure)
+            return response
+        limiter.record_failure()
+        return render_template("login.html",
+                               error="Card not recognized, or not tapped recently. Tap it and press the button again.",
+                               card_registered=bool(record.get("card_hmac")),
+                               local=True), 401
+
+    @app.post("/logout")
+    def logout():
+        app.extensions["sessions"].revoke(request.cookies.get(COOKIE_NAME))
+        response = redirect("/login")
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return response
 
     @app.get("/api/state")
     def api_state():
@@ -38,3 +226,4 @@ def create_app(state=None):
         return response
 
     return app
+

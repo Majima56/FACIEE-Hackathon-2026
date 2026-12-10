@@ -4,7 +4,8 @@ A manually run demo for inspiration, not the final application or a persistent
 service. It uses two Flask views over one RAM cache. `main.py` in the
 repository root owns startup and data workers; `Interfata/app.py` only serves
 cached state. Importing the application never contacts the IoT service, opens serial, starts a camera or
-runs inference. This is a read-only development scaffold with no authentication.
+runs inference. This is a read-only development scaffold; operator authentication
+is the first-run setup plus PIN/RFID sign-in described below.
 
 Live AI integration is now available through `--vision`; see [ai/README.md](../ai/README.md)
 for the shared camera, model defaults and orientation. Keep
@@ -111,9 +112,36 @@ firewall and SSH settings are unchanged.
   The basic refresh form keeps `view=basic` across refreshes.
 - `GET /api/state`: raw normalized snapshot plus the same `presentation` labels
   used by both templates. A page request never performs acquisition/inference.
-- Responses are not cached and vary by User-Agent. No write APIs, camera stream,
-  external assets, cookies, database or browser storage are used. RFID scan
-  presence is shown without copying the UID into the shared/web state.
+- **Access control (user-directed, 2026-12-10):** before the first-run setup
+  record exists, all routes are open (bootstrap). After setup, every route needs
+  an operator session:
+  - `GET/POST /setup`: first-run only; once a record exists, GET redirects and
+    POST returns 409 (delete the record file on the device to re-run).
+    The form collects the operator name, a 4–8 digit PIN, and optionally an
+    RFID card (tap the card on the reader first). The record at
+    `~/.config/hearth/setup.json` (override `--setup-path`) stores only a
+    salted scrypt hash of the PIN and an HMAC-SHA256 fingerprint of the card UID
+    under a per-install pepper — never either secret in plaintext. File is 0600,
+    written atomically.
+  - `GET/POST /login`: styled sign-in page (same design as setup). A correct
+    name+PIN creates a `pin`-scoped session cookie (HttpOnly, SameSite=Lax,
+    8 h, in-memory server-side store) valid from any address — this is the
+    laptop/remote path.
+  - `POST /login/card`: RFID sign-in, accepted only from loopback (the Pi
+    touchscreen). The most recent card scan (≤15 s old) is fingerprinted and
+    compared to the registered one; success creates a `card`-scoped session
+    that is rejected from any non-loopback address.
+  - `POST /logout`: revokes the session and clears the cookie.
+  - Dillo User-Agents without a valid session cookie get a native HTTP Basic
+    challenge (name+PIN) instead of the redirect — the fallback while Dillo
+    cookies remain disabled (enable via `~/.dillo/dillorc` if wanted).
+  - Failed logins (PIN, card or Basic) feed an in-process sliding-window limiter
+    (10 failures / 5 min → 429 with `Retry-After`); credential-free challenges
+    never run scrypt.
+- Responses are not cached and vary by User-Agent. No write APIs, camera stream
+  or external assets are used. The session cookie is the only cookie; the setup
+  record is the only on-disk artifact. RFID scan presence is shown without
+  copying the UID into the shared/web state.
 
 ## Modules and integration
 
@@ -127,9 +155,11 @@ firewall and SSH settings are unchanged.
 | `../core/state.py` | Lock-protected latest-value state and freshness calculation |
 | `../core/vision.py` | Typed per-frame result contract, no inference runtime |
 | `../core/demo.py` | Explicit opt-in synthetic producer |
-| `app.py` | Read-only Flask routes, browser selection and response headers |
+| `app.py` | Flask routes, auth gate, browser selection and response headers |
+| `setup.py` | Operator record: name, salted scrypt PIN hash, pepper, card HMAC |
+| `auth.py` | Session store (scoped tokens), failure limiter, credential checks |
 | `presentation.py` | Shared display formatting; no acquisition or model imports |
-| `templates/`, `static/` | Basic and modern presentations |
+| `templates/`, `static/` | Basic and modern presentations, plus setup and sign-in pages |
 
 `StateStore.on_sensor_event(event, age_seconds=0)` accepts validated firmware
 events from either worker. The IoT adapter expands complete snapshots into the

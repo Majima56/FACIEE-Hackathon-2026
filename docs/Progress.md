@@ -288,3 +288,20 @@ layout/touch and longer recovery/stability checks. No target flashing, installat
 package changes, hardware writes, service restarts, firewall/SSH/kiosk changes,
 model modifications, new persistence or automations were performed. The demo
 remains inspiration and manually launched, not a persistent deployment.
+
+## Operator auth: PIN remote + RFID card local — 2026-12-10 (workstation)
+
+Implemented on top of the current IoT-protocol tree (the earlier setup/auth draft
+was superseded by the user's new commits and is re-implemented here): `Interfata/setup.py`,
+`Interfata/auth.py`, gate + `/setup` + `/login` + `/login/card` + `/logout` in
+`Interfata/app.py`, card fingerprint in `core/state.py` (HMAC under the setup pepper,
+receipt-time freshness 15 s, UID never in snapshot/logs), sign-in and setup pages in
+the existing dashboard style, `--setup-path` in `main.py`, 15 new tests in
+`tests/test_auth.py`.
+
+Executed on the workstation with the isolated CPython 3.12.16: 63/63 tests pass
+(test_auth, test_web, test_state, test_paths, test_server, test_ai, test_iot).
+`tests/test_firmware` fails only because it compiles the AVR sketch with host g++
+on macOS — environmental, unrelated. `tests/test_arduino` still not runnable on
+macOS (PTY suite). Not executed on the Pi; Dillo cookie acceptance and the physical
+card flow remain unverified on target.

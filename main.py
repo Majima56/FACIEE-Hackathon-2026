@@ -13,12 +13,16 @@ from core.iot import DEFAULT_DEVICE, DEFAULT_SOCKET, IoTWorker
 from core.server import serve
 from core.state import StateStore
 from Interfata.app import create_app
+from Interfata.setup import SetupStore
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: loopback)")
     parser.add_argument("--port", type=int, default=5000, help="HTTP port (default: 5000)")
+    parser.add_argument("--setup-path", type=Path,
+                        default=Path.home() / ".config" / "hearth" / "setup.json",
+                        help="First-run operator setup record (default: ~/.config/hearth/setup.json)")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--serial-port", help="Arduino device, e.g. /dev/ttyACM0; opening may reset it")
     source.add_argument("--demo", action="store_true", help="Use explicitly labelled synthetic readings")
@@ -51,6 +55,7 @@ def parse_args(argv=None):
     if args.demo and args.vision:
         parser.error('--demo and --vision cannot be combined')
     args.models_dir = args.models_dir.expanduser()
+    args.setup_path = args.setup_path.expanduser()
     args.gesture_model = (args.gesture_model or args.models_dir / 'hands' / 'gesture_recognizer.task').expanduser()
     args.pose_model = (args.pose_model or args.models_dir / 'pose' / 'pose_landmarker_lite.task').expanduser()
     return args
@@ -71,8 +76,9 @@ def main():
                                     rotation=args.camera_rotation, fps=args.vision_fps))
     elif not args.demo:
         logging.warning('AI processing is disabled; pass --vision to use the shared model directory')
-    # One process, one serial reader, one camera, no reloader.
-    serve(create_app(state), host=args.host, port=args.port, workers=workers)
+    # One process, one acquisition worker, one camera, no reloader.
+    serve(create_app(state, setup_store=SetupStore(args.setup_path)),
+          host=args.host, port=args.port, workers=workers)
 
 
 if __name__ == "__main__":
