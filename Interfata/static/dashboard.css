@@ -118,3 +118,17 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 }
 @media (max-width: 370px) { .sensor-grid { grid-template-columns: 1fr; } .card-detail { min-height: auto; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* First-run setup */
+.setup-main { margin: 0 auto; max-width: 560px; padding: 38px 24px 24px; }
+.setup-panel { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 26px 28px; }
+.setup-field { margin-bottom: 22px; }
+.setup-field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+.setup-field input[type=text], .setup-field input[type=password] { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid #b9cdce; border-radius: 8px; background: #fff; color: var(--ink); }
+.setup-field input:focus-visible { outline: 3px solid #b45d16; outline-offset: 2px; }
+.field-hint { font-size: 12px; color: var(--muted); margin: 7px 0 0; }
+.field-error { font-size: 13px; color: #842e20; background: #fff0ed; border-radius: 6px; padding: 6px 10px; margin: 8px 0 0; }
+.setup-actions { margin-top: 4px; }
+.setup-actions button { min-width: 220px; }
+@media (max-width: 640px) { .setup-panel { padding: 20px 16px; } .setup-actions button { width: 100%; } }
+

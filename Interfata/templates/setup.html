@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Setup · Hearth</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body class="setup-body">
+  <main class="setup-main">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">FIRST-RUN SETUP</p>
+        <h1>Welcome<span>.</span></h1>
+        <p class="intro">Choose the operator name and PIN for this Hearth installation.</p>
+      </div>
+    </header>
+
+    {% if already %}
+    <div class="notice"><strong>Setup complete</strong> This installation already has an operator account. Reload the <a href="/">home overview</a>.</div>
+    {% else %}
+    <form class="setup-panel" action="/setup" method="post" novalidate>
+      <div class="setup-field">
+        <label for="name">Operator name</label>
+        <input id="name" name="name" type="text" maxlength="40" autocomplete="off"
+               value="{{ values.name }}" required aria-describedby="{{ 'err-name' if errors.get('name') else 'hint-name' }}">
+        <p class="field-hint" id="hint-name">Shown inside the dashboard. Up to 40 characters.</p>
+        {% if errors.get('name') %}<p class="field-error" id="err-name" role="alert">{{ errors['name'] }}</p>{% endif %}
+      </div>
+      <div class="setup-field">
+        <label for="pin">PIN ({{ 4 }}–{{ 8 }} digits)</label>
+        <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="new-password"
+               pattern="[0-9]*" minlength="4" maxlength="8" required
+               aria-describedby="{{ 'err-pin' if errors.get('pin') else 'hint-pin' }}">
+        <p class="field-hint" id="hint-pin">Digits only. Stored as a salted hash, never in plaintext.</p>
+        {% if errors.get('pin') %}<p class="field-error" id="err-pin" role="alert">{{ errors['pin'] }}</p>{% endif %}
+      </div>
+      <div class="setup-field">
+        <label for="confirm">Repeat PIN</label>
+        <input id="confirm" name="confirm" type="password" inputmode="numeric" autocomplete="new-password"
+               pattern="[0-9]*" minlength="4" maxlength="8" required
+               aria-describedby="{{ 'err-confirm' if errors.get('confirm') else none }}">
+        {% if errors.get('confirm') %}<p class="field-error" id="err-confirm" role="alert">{{ errors['confirm'] }}</p>{% endif %}
+      </div>
+      <div class="setup-actions">
+        <button type="submit">Save and open dashboard</button>
+      </div>
+      <p class="vision-note">Setup runs once. To change these credentials later, the record file must be reset on the device itself.</p>
+    </form>
+    {% endif %}
+
+    <footer class="page-footer"><span>Hearth setup</span><a href="/">Home overview</a></footer>
+  </main>
+</body>
+</html>

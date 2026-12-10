@@ -103,6 +103,21 @@ failures are visible while other acquisition continues. Standalone user-reported
 success is not validation of combined performance, safety or identity association.
 No AI packages or target security controls were changed by this source update.
 
+## First-run setup boundary — 2026-12-10
+
+`/setup` now stores an operator name and a PIN (salted scrypt hash only,
+n=2^15/r=8/p=1) in `~/.config/hearth/setup.json` (0600, atomic write,
+`--setup-path` override), once, and refuses reruns over HTTP (409). This is
+credential *storage*, not enforcement: no session, login or authorization gate
+exists, so the earlier scaffold boundary still applies — any caller who can
+reach the listener can read the dashboard with or without a completed setup.
+The record path is outside the repository, so credentials do not enter version
+control. The setup POST has no CSRF token; it is first-run-only and read-only in
+effect (it cannot alter telemetry or actuate hardware), but a CSRF review is
+required once auth enforcement lands. PIN strength depends on the operator; the
+4–8 digit limit matches typical touchkey entry and should be revisited before
+any remote exposure decision.
+
 ## Demo deployment correction — 2026-12-10
 
 The user clarified that this is a manually run example for inspiration and must

@@ -84,8 +84,21 @@ firewall and SSH settings are unchanged.
   The basic refresh form keeps `view=basic` across refreshes.
 - `GET /api/state`: raw normalized snapshot plus the same `presentation` labels
   used by both templates. A page request never performs acquisition/inference.
+- `GET /setup` and `POST /setup`: first-run operator setup (name + 4–8 digit PIN),
+  before any account exists. Available in both browser presentations; no JavaScript.
+  On success the record is written atomically with owner-only permissions (0600)
+  to `~/.config/hearth/setup.json` (override with `--setup-path`). Only a salted
+  scrypt hash (n=2^15, r=8, p=1) is stored; the PIN itself never touches disk.
+  Once a record exists, `GET /setup` redirects to `/` and `POST /setup` returns
+  409 — a reachable listener cannot overwrite the operator account; deleting the
+  record file on the device is the deliberate reset route.
+- **Setup does not gate access yet.** Storing credentials is the first step;
+  enforcing them (sessions, login, Dillo cookie constraints) is an open
+  design decision. Any caller who can reach the listener can still read the
+  dashboard, with or without a completed setup.
 - Responses are not cached and vary by User-Agent. No write APIs, camera stream,
-  external assets, cookies, database or browser storage are used. RFID scan
+  external assets, cookies, database or browser storage are used by the dashboard;
+  the setup record file is the only new on-disk artifact. RFID scan
   presence is shown without copying the UID into the shared/web state.
 
 ## Modules and integration
@@ -99,9 +112,10 @@ firewall and SSH settings are unchanged.
 | `../core/state.py` | Lock-protected latest-value state and freshness calculation |
 | `../core/vision.py` | Typed per-frame result contract, no inference runtime |
 | `../core/demo.py` | Explicit opt-in synthetic producer |
-| `app.py` | Read-only Flask routes, browser selection and response headers |
+| `app.py` | Read-only Flask routes, browser selection, response headers and first-run setup |
 | `presentation.py` | Shared display formatting; no acquisition or model imports |
-| `templates/`, `static/` | Basic and modern presentations |
+| `setup.py` | Operator name/PIN record: validation, salted scrypt hash, atomic owner-only file |
+| `templates/`, `static/` | Basic and modern presentations, plus first-run setup pages |
 
 `StateStore.on_sensor_event(event)` is the event callback for the serial worker.
 It accepts the existing firmware's newline JSON events after the supplied reader

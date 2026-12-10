@@ -223,3 +223,37 @@ and explicit shared-directory/per-file overrides. Manual listener/worker cleanup
 checks passed after removing readiness support. `git diff --check` passed.
 No models/packages or target files were changed; combined native Pi inference
 remains unverified.
+
+## First-run operator setup — 2026-12-10
+
+Implemented in source at the user's request ("setup interface: name and PIN"):
+`Interfata/setup.py` (validated operator name up to 40 characters and a 4–8 digit
+PIN; salted scrypt n=2^15/r=8/p=1 hash; atomic record write, 0600 permissions,
+default path `~/.config/hearth/setup.json`, `--setup-path` override in `main.py`),
+`GET/POST /setup` routes in `Interfata/app.py` for both browser presentations,
+`templates/setup.html`/`setup_basic.html` (no JavaScript; Dillo-compatible plain
+form) and setup panel styles in `dashboard.css`. Setup is first-run only: once a
+record exists, `GET /setup` redirects and `POST /setup` returns 409, so a
+reachable listener cannot overwrite the operator account; local file deletion is
+the documented reset. The record stores only the hash, never the PIN.
+
+**The dashboard is not gated yet.** This implements credential storage, not
+enforcement; sessions, login flow and Dillo cookie limitations remain open
+design decisions (see Security.md). Creating the app still starts no producers
+and touches no disk beyond reading record existence on `/setup` requests.
+
+Executed on the development workstation with an isolated uv-managed
+CPython 3.12.16 in `/tmp` (Flask/Werkzeug from the pinned requirements; no
+system Python changes): `tests.test_setup` 11/11 passed, and `tests.test_web`,
+`test_state`, `test_paths`, `test_server`, `test_ai` all pass after the change.
+Two issues found and fixed during verification: `hashlib.scrypt` needs an
+explicit `maxmem` above OpenSSL's 32 MiB default (macOS/OpenSSL 3 raised
+"memory limit exceeded"), and a PIN/confirm mismatch was previously only
+detected inside the invalid-PIN branch (now validated before saving; a test
+caught the 302-instead-of-400 case).
+
+`tests.test_arduino` hangs on macOS at startup (pseudo-terminal based suite;
+previous handoffs executed it on Linux) — not run to completion on this
+workstation; treat its status as unverified in this environment. Nothing was
+executed on the Pi or Arduino; the setup flow is untested in Dillo and on the
+touchscreen.

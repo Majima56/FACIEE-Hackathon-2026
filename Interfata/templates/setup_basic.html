@@ -1,0 +1,33 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hearth · Setup</title>
+  <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='basic.css') }}">
+</head>
+<body>
+  <h1>Hearth · First-run setup</h1>
+  {% if already %}
+  <p class="notice"><strong>Setup complete.</strong> This installation already has an operator account.</p>
+  <p><a href="/">Open the home readings</a></p>
+  {% else %}
+  <p>Choose the operator name and PIN for this Hearth installation. The PIN is
+  stored as a salted hash, never in plaintext. Setup runs once.</p>
+  <form action="/setup" method="post">
+    <p><label for="name">Operator name (up to 40 characters):</label><br>
+    <input id="name" name="name" type="text" size="30" maxlength="40"
+           value="{{ values.get('name', '') }}"></p>
+    {% if errors.get('name') %}<p class="notice">{{ errors['name'] }}</p>{% endif %}
+    <p><label for="pin">PIN (4 to 8 digits):</label><br>
+    <input id="pin" name="pin" type="password" size="10" maxlength="8"></p>
+    {% if errors.get('pin') %}<p class="notice">{{ errors['pin'] }}</p>{% endif %}
+    <p><label for="confirm">Repeat PIN:</label><br>
+    <input id="confirm" name="confirm" type="password" size="10" maxlength="8"></p>
+    {% if errors.get('confirm') %}<p class="notice">{{ errors['confirm'] }}</p>{% endif %}
+    <p><input type="submit" value="Save and open dashboard"></p>
+  </form>
+  {% endif %}
+  <p><a href="/">Home overview</a></p>
+</body>
+</html>
