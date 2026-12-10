@@ -1,5 +1,9 @@
 # Architecture
 
+**Current RC1 draft:** [RC1-integration.md](RC1-integration.md) is authoritative
+for authentication, history and integration. Historical scaffold sections below
+are retained for provenance; public/no-persistence statements are superseded.
+
 This is a conceptual view of the agreed UI direction and supplied hardware, not a complete deployed service topology. Dashed links denote proposed or unresolved connections. The local graphical stack is deployed (H5). A locally tested application scaffold now implements both presentations and a read-only API in source; see the implementation section below. Application deployment on the Pi remains unverified.
 
 ```mermaid
@@ -318,3 +322,19 @@ administrator retries. Requests and 32 action outcomes remain RAM-only. Public
 cached software observations omit alarm mode and registry identities; protected
 Household/Resident views show policy state and outcomes. Firmware upload, actual
 lock/siren mappings and target-native validation are still separate gates.
+
+
+## RC1 integration boundaries (pending review)
+
+`core/runtime.py` composes `StateStore`, `Management`, `HomeEngine`, workers,
+`HistoryStore` and the Flask app. State notifies bounded history observers after
+releasing its lock. IoT snapshot recovery carries a replay marker independently
+from receipt/sample age; history and RFID authentication do not use replayed
+scans. HomeEngine records policy transitions and dispatcher outcomes. The runtime
+owns history startup/shutdown; history is separate from application-state SQLite.
+No database access is performed by UI-only rendering to acquire measurements.
+
+The shared web access gate resolves one administrator/registered resident identity
+from browser sessions or Basic fallback. Management and console apply their
+respective narrower permissions. History and readiness are normal shared UI
+workspaces; no new acquisition process or camera pipeline. See D40–D43.

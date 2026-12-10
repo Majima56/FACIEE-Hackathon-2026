@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}Administration setup{% endblock %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow">GET STARTED</p><h1>Set up administration</h1><p class="intro">Create an administrator account to configure sensors and register cards.</p></div></header>
+<header class="page-header"><div><p class="eyebrow">GET STARTED</p><h1>Set up administration</h1><p class="intro">Create an administrator account to access real readings, configure sensors and register cards.</p></div></header>
 <section class="app-panel"><h2>1. Create your private administrator configuration</h2><p>On the Pi, run the following command from the application directory. It asks for a password and keeps it out of shell history.</p>
 <pre>py-ml main.py --init-management ~/.config/faciee-demo/management.json</pre></section>
 <section class="app-panel"><h2>2. Start the connected application</h2><pre>py-ml main.py --management-config ~/.config/faciee-demo/management.json --iot-device</pre><p>Keep your existing IoT service and paired keys. Add --vision if you want camera observations.</p></section>
-<section class="app-panel"><h2>3. Return here and sign in</h2><p>Use username <strong>admin</strong> and the password you chose. Your browser will ask for them. Then check the device, configure sensors, and enroll cards using this application's navigation.</p><p>For remote administration use an SSH tunnel or HTTPS. Sensor firmware must also be installed before readings and device settings are available.</p><p><a href="{{ nav_url('system') }}">Check system readiness</a></p></section>
+<section class="app-panel"><h2>3. Return here and sign in</h2><p>Use username <strong>admin</strong> and the password you chose. Your browser will ask for them. Then check the device, configure sensors, and enroll cards using this application's navigation.</p><p>For remote administration use an SSH tunnel or HTTPS. Sensor firmware must also be installed before readings and device settings are available.</p><p>After initialization, restart the application with the configuration and sign in to check readiness.</p></section>
 {% endblock %}

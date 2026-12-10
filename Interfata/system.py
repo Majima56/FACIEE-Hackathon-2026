@@ -46,7 +46,7 @@ def system_view(snapshot, control=None):
     firmware = control.get('firmware')
     steps = [
         {'label': 'Administration', 'status': 'Configured' if control['configured'] else 'Not configured',
-         'detail': 'Password-protected controls are available.' if control['configured'] else 'Readings work without an administrator configuration; changes require setup.'},
+         'detail': 'Password-protected controls are available.' if control['configured'] else 'Real readings and changes require administrator setup and authentication.'},
         {'label': 'Sensor source', 'status': {'iot': 'IoT gateway', 'serial': 'USB serial', 'demo': 'Simulation', 'disabled': 'Not selected'}.get(source, source),
          'detail': 'Acquisition is independent of page refreshes.'},
         {'label': 'Device firmware', 'status': 'Connection test only' if diagnostic else firmware or 'Not confirmed',

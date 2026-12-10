@@ -1,6 +1,7 @@
 """Resident card-plus-PIN console. Hardware actions remain unmapped."""
 from flask import Blueprint, g, redirect, render_template, request, Response, url_for
-from Interfata.access import secure_connection, validate_form
+from Interfata.access import local_connection, validate_form
+from Interfata.auth import resolve_identity, COOKIE_NAME
 
 
 def register_console(app, state, manager):
@@ -10,14 +11,12 @@ def register_console(app, state, manager):
     def authorize():
         if manager is None:
             return render_template('management_unconfigured.html'), 503
-        if not secure_connection():
-            return Response('Console access requires HTTPS or localhost/SSH forwarding.', status=403)
+        if not local_connection():
+            return Response('Resident console requires localhost/SSH forwarding and a recent card scan.', status=403)
         if request.endpoint == 'console.start':
             return None
-        credentials = request.authorization
-        client = str(request.remote_addr) + '|' + request.user_agent.string[:256]
-        outcome, resident = manager.residents.authenticate(credentials.username if credentials else None,
-                                                          credentials.password if credentials else None, client)
+        outcome, identity = resolve_identity(manager, app.extensions['sessions'], scope='resident')
+        resident = identity.resident if identity else None
         if outcome != 'ok':
             response = app.make_response((render_template('console_login.html', login_error=outcome),
                                           429 if outcome == 'limited' else 401))
@@ -44,11 +43,15 @@ def register_console(app, state, manager):
                 action = request.form.get('action')
                 if action == 'logout':
                     manager.residents.revoke(resident.card_id)
-                    return redirect(url_for('console.start', view=request.args.get('view')), code=303)
+                    app.extensions['sessions'].revoke_resident(resident.card_id)
+                    response = redirect(url_for('console.start', view=request.args.get('view')), code=303)
+                    response.delete_cookie(COOKIE_NAME, path='/')
+                    return response
                 if action == 'pin':
                     if request.form.get('pin') != request.form.get('confirm_pin'):
                         raise ValueError('The new PIN entries do not match')
                     manager.set_card_pin(resident.card_id, request.form.get('pin'))
+                    app.extensions['sessions'].revoke_resident(resident.card_id)
                     return render_template('console_login.html', login_error='pin_changed')
                 if action not in ('arm', 'disarm', 'door', 'reset_gas'):
                     raise ValueError('This operation is not part of the resident console')

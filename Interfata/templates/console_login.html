@@ -6,6 +6,6 @@
 {% if login_error == 'limited' %}<p class="notice">Too many failed sign-ins. Wait one minute before trying again.</p>{% elif login_error == 'pin_changed' %}<p class="notice success">Your PIN changed. Scan the card again and sign in with the new PIN.</p>{% elif login_error %}<p class="notice">Scan your registered card and check your sign-in name and PIN. An enrollment scan is not a sign-in scan.</p>{% endif %}
 <ol><li>Scan your registered card on the home reader.</li><li>Within 60 seconds, choose Sign in. Your browser asks for the sign-in name and password.</li><li>Use your administrator-provided name, such as <strong>card-1</strong>, and enter your resident PIN as the password.</li></ol>
 <p><a class="button-link" href="{{ nav_url('console.account') }}">Sign in to your console</a></p>
-<p>The verified console session lasts up to 15 minutes. A card UID alone never signs you in. Remote access needs HTTPS or an SSH tunnel.</p>
-<p>An administrator can <a href="{{ nav_url('management.cards') }}">register a card and set its PIN</a>. Door requests remain blocked until a physical output and safe operating policy are configured.</p></section>
+<p>The verified console session lasts up to 15 minutes. A card UID alone never signs you in. Resident access is local or via SSH forwarding; administrator access remotely requires HTTPS or SSH forwarding.</p>
+<p>You can also <a href="{{ nav_url('login') }}">sign in with the browser form</a>.</p><p>An administrator can <a href="{{ nav_url('management.cards') }}">register a card and set its PIN</a>. Door requests remain blocked until a physical output and safe operating policy are configured.</p></section>
 {% endblock %}

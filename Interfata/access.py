@@ -5,12 +5,16 @@ from urllib.parse import urlsplit
 from flask import abort, request
 
 
-def secure_connection():
+def local_connection():
     try:
         loopback = ipaddress.ip_address(request.remote_addr).is_loopback
     except (ValueError, TypeError):
         loopback = False
-    return request.is_secure or (loopback and urlsplit(request.host_url).hostname in ('localhost', '127.0.0.1', '::1'))
+    return loopback and urlsplit(request.host_url).hostname in ('localhost', '127.0.0.1', '::1')
+
+
+def secure_connection():
+    return request.is_secure or local_connection()
 
 
 def validate_form(expected):

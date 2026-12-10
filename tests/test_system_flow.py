@@ -131,7 +131,7 @@ class SystemFlowTests(unittest.TestCase):
             gateway_thread = threading.Thread(target=service.serve, args=(gateway, socket_path, stop_gateway.is_set), daemon=True)
             gateway_thread.start()
             self.wait_until(socket_path.exists)
-            args = parse_args(['--iot-device', '--iot-socket', str(socket_path), '--management-config', str(config_path), '--arm-delay', '0'])
+            args = parse_args(['--iot-device', '--iot-socket', str(socket_path), '--management-config', str(config_path), '--arm-delay', '0', '--history-path', str(directory / 'history.db')])
             authorization = 'Basic ' + base64.b64encode(f'admin:{password}'.encode()).decode()
             runtime = http = http_thread = None
 
@@ -156,6 +156,7 @@ class SystemFlowTests(unittest.TestCase):
                     for worker in runtime.workers:
                         worker.join(3)
                         self.assertFalse(worker.is_alive())
+                    runtime.close()
 
             def request(path, fields=None, authenticated=False, resident=False):
                 headers = {'Authorization': authorization} if authenticated else {}
@@ -166,12 +167,12 @@ class SystemFlowTests(unittest.TestCase):
                     return response.read().decode()
 
             def state():
-                return json.loads(request('/api/state'))
+                return json.loads(request('/api/state', authenticated=True))
 
             try:
                 start_application()
                 self.wait_until(lambda: state()['system']['stage'] == 'firmware')
-                self.assertIn('Sensor firmware is required', request('/system?view=modern'))
+                self.assertIn('Sensor firmware is required', request('/system?view=modern', authenticated=True))
                 self.assertEqual(state()['sensors']['gas_raw']['value'], None)
                 self.assertEqual(device.commands, [])
                 device.mode = 'sensor'
@@ -214,9 +215,9 @@ class SystemFlowTests(unittest.TestCase):
                 self.wait_until(lambda: state()['software_sensors']['gas']['latched'])
                 self.assertTrue(any(x['kind'] == 'gas_cutoff' and x['status'] == 'blocked' for x in runtime.home.snapshot()['actions']))
                 device.gas_raw = 187
-                self.assertNotIn('01020304', request('/api/state'))
-                self.assertNotIn('Test administrator', request('/api/state'))
-                self.assertNotIn('alarm_state', request('/api/state'))
+                self.assertNotIn('01020304', request('/api/state', authenticated=True))
+                self.assertNotIn('Test administrator', request('/api/state', authenticated=True))
+                self.assertNotIn('alarm_state', request('/api/state', authenticated=True))
                 self.assertNotIn(b'01020304', config_path.with_suffix('.sqlite3').read_bytes())
                 stop_application()
                 before_restart = len(device.commands)

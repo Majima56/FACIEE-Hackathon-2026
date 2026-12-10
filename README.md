@@ -5,6 +5,9 @@ One Python runtime owns sensor acquisition, optional camera inference, cached st
 and the Flask interface. Local Dillo and modern browsers share the same backend,
 settings and device operations.
 
+**Integration draft:** see [RC1 integration contract](docs/RC1-integration.md)
+for authentication, history, review decisions and remaining release gates.
+
 ## Start on the Pi
 
 Use the existing managed interpreter (`py-ml`). From the application root:
@@ -17,12 +20,14 @@ py-ml main.py --iot-device --management-config ~/.config/faciee-demo/management.
 Initialize once; it prompts for an administrator password and refuses to overwrite
 an existing configuration. Add `--vision` for the prepared camera models.
 Open `http://127.0.0.1:5000/`. Administration uses username `admin` and the password
-you chose. Remote administration needs HTTPS or an SSH tunnel; see
+you chose. The dashboard and APIs require authentication for real data.
+Remote administration needs HTTPS or an SSH tunnel; see
 [operation and recovery](Interfata/README.md).
 
 The shared navigation provides:
 
 - **Overview:** sensor readings, ages and optional AI observations.
+- **History:** bounded, filtered persistent event and policy/action history.
 - **System:** gateway/broker/firmware/readiness checks and an authenticated Arduino
   source-package download, with no pairing keys included.
 - **Device:** current firmware and confirmed command outcomes.

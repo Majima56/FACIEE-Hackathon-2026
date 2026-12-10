@@ -1,5 +1,9 @@
 # Security
 
+**Current RC1 draft:** see [RC1-integration.md](RC1-integration.md) and D40–D43.
+Sections below record earlier work; descriptions of public dashboards, RFID-only
+login, no history and Basic-only authentication are superseded in the draft.
+
 Cybersecurity, anti-tampering and data-theft prevention are explicit contest objectives (S1). The preparation baseline protects the development host; it is not a complete application security design.
 
 ## Baseline and verified kiosk changes (H2–H5)
@@ -217,3 +221,41 @@ removed. Logical alarm/gas latch persist privately without actuator replay;
 requests/outcomes are bounded RAM-only and are not an audit log. Neither stale
 motion nor missing gas evidence clears a latched policy. Real locks, sirens,
 notification channels and physical tamper/fail-state validation remain open.
+
+
+## RC1 access and persistence reconciliation (pending verification)
+
+The live dashboard, system view, history and read API require a shared identity.
+Administrator username `admin` uses the existing >=12-character password hash;
+card-based users use `card-ID`, a 6–12 digit PIN and one ordinary registered scan
+within 60 seconds. Consumed scans cannot create a fresh session; cached IoT
+snapshot scans are ignored for enrollment/sign-in. Resident access is limited to
+localhost/SSH forwarding; administrators can use actual HTTPS or localhost/SSH.
+Neither forwarding headers nor a VPN address prove secure transport. Synthetic
+localhost demo with no configuration is the only open dashboard. No remote
+resident password or PIN-only sign-in has been adopted.
+
+Modern form login uses an HttpOnly, SameSite=Strict short-lived CSRF cookie;
+session cookies are opaque, HttpOnly, SameSite=Strict, Secure on actual HTTPS.
+Administrator cookie sessions last one hour; resident sessions last 15 minutes,
+are bound to client address/user agent, recheck registry role and credential hash,
+and are revoked on sign-out, deletion or PIN change. The existing native Basic
+fallback is retained for Dillo; closing its browser may be necessary to clear
+cached credentials. Admin management and resident console still enforce separate
+permissions and CSRF. Login throttles remain in-process and global to each
+credential type, so targeted denial of service and restart bypass remain risks.
+Neither cookies nor local Basic authentication are a physical-presence guarantee;
+RFID cloning, observation of PINs and compromise of a local account remain risks.
+
+Browser setup is a separate explicit localhost-only process protected by a random
+terminal-issued code and exclusive configuration creation. It starts no sensors
+and cannot overwrite an existing administrator file. Stop it after use. Actual
+remote TLS termination, kiosk session lifecycle and accessibility alternatives
+remain unapproved release gates. Do not trust reverse-proxy headers by default.
+
+History is private, separate from management state, and accessible to authenticated
+residents and administrators. It contains household activity and should be treated
+as sensitive. No UID, PIN, fingerprint, image or raw credentials are recorded by
+its current sources. It is not encrypted at rest or tamper-evident and does not
+constitute a full audit log. Backups and physical SD card access need separate
+policy. No public deployment or automatic physical action is authorized.

@@ -1,5 +1,8 @@
 """One application composition root; construction never starts workers."""
 from dataclasses import dataclass
+import logging
+import sqlite3
+from core.history import HistoryStore
 
 from ai.worker import VisionWorker
 from core.arduino import ArduinoWorker
@@ -18,11 +21,23 @@ class ApplicationRuntime:
     app: object
     workers: tuple
     home: HomeEngine
+    history: object = None
+
+    def close(self):
+        if self.history is not None:
+            self.history.close()
 
 
 def build_runtime(args):
     source = 'iot' if args.iot_device else 'serial' if args.serial_port else 'disabled'
-    state = StateStore(demo=args.demo, source=source)
+    history = None
+    if not args.no_history and not args.demo:
+        try:
+            history = HistoryStore(args.history_path)
+        except (OSError, sqlite3.Error, ValueError):
+            logging.exception("History unavailable; continuing without recording")
+    state = StateStore(demo=args.demo, source=source,
+                       observers=(history.record_live,) if history else ())
     manager = (Management(state, ManagementConfig.load(args.management_config))
                if args.management_config else None)
     home = HomeEngine(state, gas_high=args.gas_high, gas_low=args.gas_low,
@@ -42,5 +57,5 @@ def build_runtime(args):
     if args.vision:
         workers.append(VisionWorker(state, args.gesture_model, args.pose_model,
                                     rotation=args.camera_rotation, fps=args.vision_fps))
-    app = create_app(state, management=manager)
-    return ApplicationRuntime(state, manager, app, tuple(workers), home)
+    app = create_app(state, management=manager, history=history)
+    return ApplicationRuntime(state, manager, app, tuple(workers), home, history)

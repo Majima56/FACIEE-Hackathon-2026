@@ -6,6 +6,7 @@ from core.firmware import source_package
 from Interfata.system import system_view
 from Interfata.presentation import dashboard_view
 from Interfata.access import secure_connection, validate_form
+from Interfata.auth import resolve_identity
 
 OPERATION_LABELS = {'idle': 'No request pending', 'queued': 'Queued', 'sending': 'Sending',
                     'broker_accepted': 'Accepted by broker', 'confirmed': 'Confirmed by Arduino',
@@ -26,9 +27,7 @@ def register_management(app, state, manager):
         # Never trust forwarding headers to turn plain remote HTTP into HTTPS.
         if not secure_connection():
             return Response('Management requires HTTPS or a localhost connection (for example an SSH tunnel).', status=403)
-        credentials = request.authorization
-        outcome = manager.authenticate(credentials.username if credentials else None,
-                                       credentials.password if credentials else None)
+        outcome, identity = resolve_identity(manager, app.extensions['sessions'], scope='admin')
         if outcome == 'limited':
             return Response('Too many failed logins. Retry in one minute.', status=429, headers={'Retry-After': '60'})
         if outcome != 'ok':

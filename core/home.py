@@ -32,6 +32,8 @@ class HomeEngine:
         self._requests = deque(maxlen=8)
         self._last_request = None
         self._publish()
+        self._history_state = (self.security.state, self.gas.state)
+        self._history_sequence = 0
 
     def _observations(self):
         limits = self.state.snapshot()['freshness_limits']
@@ -102,6 +104,15 @@ class HomeEngine:
                     self._failed_save = None
                     self._saved_state = durable
             self._publish(observations)
+            current = (self.security.state, self.gas.state)
+            for key, before, after in zip(("alarm", "gas"), self._history_state, current):
+                if before != after:
+                    self.state.notify_history(kind="policy", key=key, value=after)
+            self._history_state = current
+            for record in self.actions.snapshot():
+                if record["sequence"] > self._history_sequence:
+                    self.state.notify_history(kind="action", key=record["kind"], value=record["status"], detail=record["reason"])
+                    self._history_sequence = record["sequence"]
 
     def _publish(self, observations=None):
         observations = observations if observations is not None else self._observations()

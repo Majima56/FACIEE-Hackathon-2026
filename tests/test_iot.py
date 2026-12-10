@@ -81,7 +81,7 @@ class IoTTests(unittest.TestCase):
         self.assertEqual(data['sensors']['gas_raw']['age_seconds'], 20)
         self.assertEqual(data['link']['status'], 'stale')
         for view in ('basic', 'modern'):
-            html = create_app(state).test_client().get('/?view=' + view).text
+            html = create_app(state, protect=False).test_client().get('/?view=' + view).text
             self.assertIn('Wireless Arduino', html)
             self.assertIn('Stale', html)
         self.assertNotIn('command', [op for op, _ in self.api.calls])
@@ -106,7 +106,7 @@ class IoTTests(unittest.TestCase):
         data = state.snapshot()
         self.assertEqual(data['link']['status'], 'waiting')
         self.assertTrue(all(r['value'] is None for r in data['sensors'].values()))
-        client = create_app(state).test_client()
+        client = create_app(state, protect=False).test_client()
         self.assertIn('Diagnostic-only', client.get('/api/state').json['link']['message'])
         for view in ('basic', 'modern'):
             self.assertIn('contains no sensor readings', client.get('/?view=' + view).text)
@@ -311,7 +311,7 @@ class IoTTests(unittest.TestCase):
                     while state.snapshot()['sensors']['relay_on']['value'] is None and time.monotonic() < deadline:
                         time.sleep(.005)
                     self.assertEqual(state.snapshot()['sensors']['gas_raw']['value'], 187)
-                    client = create_app(state).test_client()
+                    client = create_app(state, protect=False).test_client()
                     self.assertEqual(client.get('/api/state').json['link']['status'], 'current')
                     self.assertIn('Wireless Arduino', client.get('/?view=basic').text)
                     self.assertIn('23.5', client.get('/?view=modern').text)

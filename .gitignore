@@ -1,0 +1,12 @@
+# Python-generated files
+__pycache__/
+*.py[cod]
+.venv/
+# Private device provisioning
+Secrets.h
+# Runtime state and local archives
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+AGENTS.zip

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hearth · First-run setup</title><link rel="stylesheet" href="{{ url_for('static', filename='basic.css') }}"></head>
+<body><h1>Hearth · First-run setup</h1>
+{% if complete %}<p>Administrator configuration created. Stop setup with Ctrl+C and restart the main application using --management-config with the same path.</p>
+{% elif already %}<p>Configuration already exists. Setup cannot overwrite it.</p>
+{% else %}<p>Enter the one-time setup code printed in the terminal. The administrator username is <strong>admin</strong>. Cards are enrolled later in the management interface.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form action="/setup" method="post"><p><label for="code">Setup code</label> <input id="code" name="code" type="password" required></p><p><label for="password">Administrator password (12–256 characters)</label> <input id="password" name="password" type="password" minlength="12" maxlength="256" required></p><p><label for="confirm">Repeat password</label> <input id="confirm" name="confirm" type="password" maxlength="256" required></p><p><input type="submit" value="Create administrator"></p></form>{% endif %}
+</body></html>

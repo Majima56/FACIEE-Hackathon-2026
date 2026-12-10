@@ -11,6 +11,8 @@ from core.management import ManagementConfig
 from core.iot import DEFAULT_DEVICE, DEFAULT_SOCKET
 from core.runtime import build_runtime
 from core.server import serve
+from core.history import default_path
+from Interfata.setup import create_setup_app
 
 
 def parse_args(argv=None):
@@ -27,6 +29,8 @@ def parse_args(argv=None):
     management = parser.add_mutually_exclusive_group()
     management.add_argument('--init-management', type=Path, metavar='PRIVATE_CONFIG',
                             help='Create private admin configuration, prompting for a password, then exit')
+    management.add_argument('--setup-web', type=Path, metavar='PRIVATE_CONFIG',
+                            help='Explicit localhost-only browser bootstrap; exits on Ctrl+C')
     management.add_argument('--management-config', type=Path,
                             help='Enable password-protected management with a private local configuration')
     parser.add_argument('--gas-high', '--threshold', type=int, default=400,
@@ -49,7 +53,11 @@ def parse_args(argv=None):
                         help='Counterclockwise image rotation in degrees (default: 0)')
     parser.add_argument('--vision-fps', type=float, default=3,
                         help='Maximum inference cycles/second (default: 3; capture is 10 FPS)')
+    parser.add_argument("--history-path", type=Path, default=default_path(), help="Private SQLite event history path")
+    parser.add_argument("--no-history", action="store_true", help="Disable event history")
     args = parser.parse_args(argv)
+    if args.setup_web and args.host not in ("127.0.0.1", "::1", "localhost"):
+        parser.error("--setup-web requires a loopback bind")
     if not 0 <= args.gas_low < args.gas_high <= 1023:
         parser.error('Gas ADC bounds require 0 <= --gas-low < --gas-high <= 1023')
     if not 1 <= args.gas_consecutive <= 20 or not 0 <= args.gas_cooldown <= 600 or not 0 <= args.arm_delay <= 300:
@@ -62,6 +70,8 @@ def parse_args(argv=None):
         parser.error('--vision-fps must be between 0.5 and 10')
     if args.camera_rotation not in (0, 90, 180, 270):
         parser.error('--camera-rotation must be 0, 90, 180 or 270')
+    if args.demo and args.management_config:
+        parser.error('--demo cannot use a real management configuration')
     if args.demo and args.vision:
         parser.error('--demo and --vision cannot be combined')
     args.models_dir = args.models_dir.expanduser()
@@ -83,10 +93,19 @@ def main():
             raise SystemExit(str(exc)) from None
         logging.info('Administrator configuration created at %s; browser username is admin', path)
         return
+    if args.setup_web:
+        import secrets
+        token = secrets.token_urlsafe(24)
+        print("One-time setup code (enter in the local browser):", token, flush=True)
+        serve(create_setup_app(args.setup_web, token), host=args.host, port=args.port)
+        return
     runtime = build_runtime(args)
     if not runtime.workers:
         logging.warning('No sensor source configured; open System for setup status')
-    serve(runtime.app, host=args.host, port=args.port, workers=runtime.workers)
+    try:
+        serve(runtime.app, host=args.host, port=args.port, workers=runtime.workers)
+    finally:
+        runtime.close()
 
 
 if __name__ == "__main__":

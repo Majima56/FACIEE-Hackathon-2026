@@ -22,7 +22,7 @@ class WebTests(unittest.TestCase):
         self.state.set_connected(True)
         self.state.on_sensor_event({"ts": 0, "type": "dht", "temp": 0, "hum": 0})
         self.state.publish_vision(VisionResult("test", hand_signals=(), possible_fall=False, people_count=0))
-        self.app = create_app(self.state)
+        self.app = create_app(self.state, protect=False)
         self.client = self.app.test_client()
 
     def test_default_and_dillo_selection_and_overrides(self):
@@ -53,7 +53,7 @@ class WebTests(unittest.TestCase):
 
     def test_no_hardware_or_models_started_by_requests(self):
         # App creation works with an empty store and never creates a producer.
-        client = create_app().test_client()
+        client = create_app(protect=False).test_client()
         for _ in range(3):
             self.assertEqual(client.get("/").status_code, 200)
             self.assertEqual(client.get("/api/state").json["serial"]["status"], "disconnected")
@@ -94,7 +94,7 @@ class WebTests(unittest.TestCase):
         clock = [0]
         state = StateStore(clock=lambda: clock[0])
         state.publish_vision(VisionResult("test", possible_fall=True))
-        client = create_app(state).test_client()
+        client = create_app(state, protect=False).test_client()
         self.assertTrue(client.get("/api/state").json["presentation"]["vision_cards"][1]["attention"])
         clock[0] = 10
         self.assertFalse(client.get("/api/state").json["presentation"]["vision_cards"][1]["attention"])

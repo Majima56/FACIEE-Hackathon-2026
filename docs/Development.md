@@ -228,3 +228,13 @@ upload occurred. Final build uses 21,126 bytes flash and 5,422 bytes global RAM,
 leaving 2,770 bytes for stack/heap; runtime stack/peripherals remain unmeasured.
 Native compile is distinct from the host C++ peripheral simulation and from a
 physical deployment. See Progress.md for exact evidence and target gates.
+
+
+## RC1 verification
+
+Use the existing project interpreter and `python -m unittest discover -s tests -v`
+(or `py-ml -m unittest discover -s tests -v` on the Pi) with the declared Flask and
+pyserial dependencies. Test fixtures use private temporary directories, fake
+MQTT/Unix sockets, host g++ and a pseudo-terminal; they do not flash or interrogate
+real hardware. Run tests before physical validation. See RC1-integration.md for
+remaining checks. No change to prepared AI packages, OS Python or kiosk is needed.

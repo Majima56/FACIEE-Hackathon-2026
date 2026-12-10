@@ -8,10 +8,14 @@ existing kiosk infrastructure is unchanged.
 
 Snapshot reconstructed on **2026-12-09** from the three supplied project files and recoverable ChatGPT project history, with subsequent source work recorded below. Intended to make the project context portable to Codex and other contributors. This documentation does not install software. The repository now includes a dashboard scaffold; see [Interfata/README.md](../Interfata/README.md).
 
+**Current integration draft:** [RC1-integration.md](RC1-integration.md) takes
+precedence over historical branch handoffs for the merged source.
+
 ## Reading order
 
 | File | Purpose |
 | --- | --- |
+| `RC1-integration.md` | Current reconciliation choices, usage and release gates |
 | `../AGENTS.md` | Repository-level instructions for coding agents |
 | `Contest.md` | Official brief as supplied, hardware inventory and scope |
 | `Architecture.md` | Current system boundaries and unresolved interface decisions |

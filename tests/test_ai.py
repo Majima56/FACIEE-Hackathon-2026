@@ -167,7 +167,7 @@ class WorkerAndStateTests(unittest.TestCase):
         self.assertEqual(engine.process.call_args.args[0].jpeg, b'new')
         camera.__exit__.assert_called_once()
         self.assertEqual(state.snapshot()['vision']['people_count'], 2)
-        client = create_app(state).test_client()
+        client = create_app(state, protect=False).test_client()
         for url in ('/?view=basic', '/?view=modern'):
             html = client.get(url).text
             self.assertIn('Palm', html)
@@ -186,7 +186,7 @@ class WorkerAndStateTests(unittest.TestCase):
         snapshot = state.snapshot()
         self.assertEqual(snapshot['vision']['status'], 'error')
         self.assertEqual(snapshot['sensors']['gas_raw']['value'], 123)
-        client = create_app(state).test_client()
+        client = create_app(state, protect=False).test_client()
         for url in ('/?view=basic', '/?view=modern'):
             self.assertIn('Processing error', client.get(url).text)
 

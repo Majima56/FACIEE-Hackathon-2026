@@ -89,3 +89,39 @@ Use an ID, date, status, decision, alternatives considered (if relevant), eviden
 - **D37 — User-requested / implemented in source:** Refactor `sensors processed` to use the wireless shared runtime. Separate pure observations (`sensors/`), decisions (`policies/`), execution outcomes (`actions/`) and worker orchestration (`core/home.py`). Remove the old independent reader, hard-coded UID, implicit RFID toggles and automatic relay writes. The original experimental ADC thresholds remain configurable, not calibrated safety limits. New sample timestamps prevent cached wireless snapshots from becoming multiple physical samples.
 - **D38 — Explicit user choice / locally verified:** Resident console and alarm changes require **card plus resident PIN**. Roles remain Administrator and Resident. Enrollment-tagged scans cannot sign in. PIN hashes and revocable bounded RAM sessions are separate from transport pairing keys. Device/registry administration keeps its separate administrator password. Resident console permits logical alarm arm/disarm, access requests and own PIN changes; Administrator cards additionally may reset the experimental gas alert with fresh low input.
 - **D39 — Source implementation / physical mapping pending:** Persist logical alarm mode and gas latch with private management state; restore interrupted arming as armed and never replay actuator commands. Door/cutoff/ventilation requests are blocked; intrusion outcomes do not claim siren execution or notification delivery. No lock/siren pin, polarity, timing or safe state is inferred from the user's household scenarios. A hardware-mapping question remains open. This supersedes earlier statements that registry roles have no household behavior, not the existing limits on physical actuation or deployment.
+
+
+## RC1 reconciliation — 2026-12-10 (implementation choices pending review)
+
+The main parent used conflicting identifiers D31–D33. Preserve the v0.5a IDs;
+main's D31 operator auth, D32 history and D33 history UI are recorded in the
+original parent and its Progress handoff. Their adopted elements are captured in
+D40–D43 below. This is a proposed integration, not newly user-confirmed policy.
+
+- **D40 — Integrated / pending approval and HTTP validation:** retain the canonical
+  ManagementConfig administrator password and registry database. Adopt main's
+  protected dashboard/history/API, browser cookies, and Dillo Basic fallback.
+  Administrator password is required for full management; registered local card
+  plus PIN authorizes a resident session. An Administrator card retains D38 gas
+  reset permission but does not confer full management. No remote PIN-only or
+  local RFID-only authentication. Real data fails closed before setup; explicit
+  synthetic localhost demo remains open. This supersedes main D31 and the public
+  dashboard portions of v0.5a D32/D33/D36. No final remote resident credential or
+  Internet-publication choice is made.
+- **D41 — Integrated / pending approval and HTTP validation:** preserve CLI admin
+  initialization; adapt main's browser setup to explicit `--setup-web PATH`,
+  loopback bind and terminal-issued one-time code, with no overwrite and no
+  hardware workers. Both create the existing private management configuration.
+  Main's legacy `setup.json` is not imported; deliberate re-enrollment is needed.
+- **D42 — Integrated / partial local validation:** retain main's separate bounded
+  SQLite event history and cursor API. Runtime owns lifecycle. Exclude all gateway
+  recovery snapshot records, repeated board sample uptimes, and synthetic demo.
+  Keep periodic gas/DHT samples at most once per minute per kind plus DHT error
+  edges; retain admitted change events, link/AI transitions, policy states and
+  action outcomes without identifiers. Retain the 10,000-row target (pruned every
+  256 writes) and private directory/file requirements. No full security audit log.
+  This supersedes main D32's age-only replay exclusion and earlier no-history
+  statements; retention period and target write cost remain pending.
+- **D43 — Integrated / pending HTTP validation:** adopt main's paginated history
+  page/API into the v0.5a shared basic/modern shell, with same read-access gate.
+  No changes to transport, actuator mapping, AI assets or deployment.

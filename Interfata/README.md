@@ -4,8 +4,10 @@ A manually run demo for inspiration, not the final application or a persistent
 service. It uses two Flask views over one RAM cache. `main.py` in the
 repository root owns startup and data workers; `Interfata/app.py` only serves
 cached state. Importing the application never contacts the IoT service, opens serial, starts a camera or
-runs inference. The public dashboard is read-only. Optional system management
-uses an administrator password and private Pi-side storage; see below.
+runs inference. The dashboard is read-only and authenticated for real data. System management
+uses the existing administrator password and private Pi-side storage. See the
+[current RC1 integration contract](../docs/RC1-integration.md); historical
+sections below may describe older public-dashboard or Basic-only behavior.
 
 Live AI integration is now available through `--vision`; see [ai/README.md](../ai/README.md)
 for the shared camera, model defaults and orientation. Keep
@@ -40,16 +42,16 @@ Open `http://127.0.0.1:5000/`. Demo mode is visibly labelled on both pages and i
 the API; all values are synthetic. It cycles through no people, an open palm,
 two people and a possible fall, in eight-second phases. It never opens hardware.
 
-For an empty dashboard with no producers:
+For an authenticated empty dashboard with no producers (initialize the configuration first):
 
 ```fish
-~/.local/bin/python3.12 main.py
+~/.local/bin/python3.12 main.py --management-config ~/.config/faciee-demo/management.json
 ```
 
 For wireless Arduino readings through the already installed IoT service:
 
 ```fish
-~/.local/bin/python3.12 main.py --iot-device esp8266-01
+~/.local/bin/python3.12 main.py --iot-device esp8266-01 --management-config ~/.config/faciee-demo/management.json
 ```
 
 Add `--vision` for the shared camera inference. `--iot-device` alone uses the
@@ -392,3 +394,30 @@ CLI aliases and superseded behavior. Overview shows nonidentifying software
 observations; public `/api/state` excludes registry identities, PINs and alarm mode.
 Private SQLite additionally stores PIN hashes, logical alarm mode and gas latch.
 No pending command, physical output state or actuation is restored at restart.
+
+
+## RC1 sign-in, setup and event history
+
+The CLI initialization shown above remains supported. Alternatively, launch
+`py-ml main.py --setup-web ~/.config/faciee-demo/management.json`, open localhost
+port 5000 and enter the printed code plus a new administrator password. Stop the
+setup process and run the main app with `--management-config` afterwards. There
+is no second operator setup JSON. Existing main-only users must deliberately
+initialize the administrator configuration and enroll their card/PIN again.
+
+Open Overview, System or History and sign in as `admin` with its password or
+locally with a fresh registered card scan and its `card-ID`/PIN. Dillo native
+Basic remains available; form sign-in requires cookies. Full device/registry
+management is password-only. Resident/Administrator card household permissions
+remain unchanged. Browser cookie logout clears the session; Basic credentials
+may remain cached. Real data is not accessible without setup/authentication.
+
+History records live events, not synthetic or gateway recovery snapshots, and
+keeps periodic DHT/gas samples at a one-minute maximum rate per sensor group
+(except DHT error changes). The default path is `$XDG_STATE_HOME/hearth/history.db`
+or `~/.local/state/hearth/history.db`; use `--history-path PATH` or `--no-history`.
+The history directory must be private and owned by the application account.
+Use `/history` or `/api/history?kind=gas&limit=100&before=ID`; the cursor is exclusive.
+No UID, PIN or camera frame is stored. Policy and action outcomes are not physical
+actuator confirmations. History and actual Dillo authentication still need target
+verification.

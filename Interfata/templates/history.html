@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Event history{% endblock %}
+{% block content %}
+<section class="app-panel">
+  <h1>Hearth &middot; Event history</h1>
+  {% if disabled %}<p>Event history is disabled for this run.</p>{% endif %}
+  <form action="{{ url_for('history_page') }}" method="get"><input type="hidden" name="view" value="{{ 'basic' if basic else 'modern' }}">
+    <p><label for="kind">Event type</label>
+    <select name="kind" id="kind">
+      <option value="">All</option>
+      {% for kind in kinds %}<option value="{{ kind }}"{{ ' selected' if kind == selected_kind }}>{{ kind }}</option>{% endfor %}
+    </select>
+    <input type="submit" value="Filter"></p>
+  </form>
+  <table summary="Recorded events, newest first">
+    <tr><th scope="col">Recorded (UTC)</th><th scope="col">Type</th><th scope="col">Event</th><th scope="col">Detail</th></tr>
+    {% for event in events %}
+    <tr><td>{{ event.recorded_at }}</td><td>{{ event.kind }}</td><td>{{ event.label }}</td><td>{{ event.detail or '' }}</td></tr>
+    {% else %}
+    <tr><td colspan="4">No recorded events.</td></tr>
+    {% endfor %}
+  </table>
+  <p>
+    {% if older_than %}<a href="{{ url_for('history_page', before=older_than, kind=selected_kind, view='basic' if basic else 'modern') }}">Older events</a>{% endif %}
+    {% if selected_kind or older_than %} &nbsp; <a href="{{ nav_url('history_page') }}">Newest events</a>{% endif %}
+  </p>
+  <p>Identifiers from RFID scans are never recorded. Replayed cached readings are not events.</p>
+  <p><a href="{{ nav_url('index') }}">Back to readings</a></p>
+</section>
+{% endblock %}

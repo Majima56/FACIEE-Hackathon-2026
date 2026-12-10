@@ -48,7 +48,7 @@ class ResidentSessions:
     def _key(self, username, pin, client):
         return hmac.new(self.secret, f'resident:{username}:{pin}:{client}'.encode(), hashlib.sha256).hexdigest()
 
-    def authenticate(self, username, pin, client):
+    def authenticate(self, username, pin, client, *, fresh=False):
         with self._lock:
             now = self.clock()
             while self._failures and self._failures[0] <= now - 60:
@@ -63,13 +63,14 @@ class ResidentSessions:
             key = self._key(username, pin, client)
             session = self._sessions.get(key)
             valid_session = session and session['until'] > now and session['hash'] == record['pin_hash']
-            if not valid_session:
+            if fresh or not valid_session:
                 observed = self._scans.get(record['id'])
                 if observed is None or not 0 <= now - observed <= 60:
                     return 'scan_required', None
                 if not check_password_hash(record['pin_hash'], pin):
                     self._failures.append(now)
                     return 'invalid', None
+                self._scans.pop(record['id'], None)
                 self._sessions[key] = {'until': now + 900, 'hash': record['pin_hash'], 'id': record['id']}
                 self._sessions.move_to_end(key)
                 while len(self._sessions) > 64:

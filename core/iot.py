@@ -80,6 +80,7 @@ class IoTSensors:
         self.condition = 'unavailable'
         self.generation = 0
         self.event_age = 0
+        self.event_replayed = False
         self.message = NO_SENSOR_RECORDS
         self._instance = None
         self._session = None
@@ -101,7 +102,7 @@ class IoTSensors:
         self._instance = None
         self._pending.clear()
 
-    def _records(self, records):
+    def _records(self, records, *, replayed=False):
         for row in records:
             if (row.get('device') != self.device
                     or row.get('kind') not in ('telemetry', 'state', 'event')):
@@ -150,7 +151,7 @@ class IoTSensors:
                 self.condition = 'receiving'
             for event in events:
                 sample_age = ((event['ts'] - event['sample_ts']) & 0xFFFFFFFF) / 1000 if 'sample_ts' in event else 0
-                self._pending.append((event, received - sample_age))
+                self._pending.append((event, received - sample_age, replayed))
 
     def _snapshot(self):
         result = self._request('snapshot', device=self.device)
@@ -162,7 +163,7 @@ class IoTSensors:
         self.message = NO_SENSOR_RECORDS if self.connected else 'IoT gateway is disconnected from the broker.'
         self.generation += 1
         if self.connected:
-            self._records(sorted(result['records'], key=lambda row: row['seq']))
+            self._records(sorted(result['records'], key=lambda row: row['seq']), replayed=True)
 
     def read_event(self):
         if not self._pending:
@@ -184,7 +185,7 @@ class IoTSensors:
                         self._records(page['records'])
         if not self._pending:
             return None
-        event, received = self._pending.popleft()
+        event, received, self.event_replayed = self._pending.popleft()
         self.event_age = max(0, self._wall_clock() - received)
         return event
 
@@ -236,12 +237,15 @@ class IoTWorker(Thread):
                     if event is not None:
                         if self.management and event.get('type') == 'boot':
                             self.management.reset_session()
-                        self.state.on_sensor_event(event, age_seconds=reader.event_age)
+                        self.state.on_sensor_event(event, age_seconds=reader.event_age,
+                                                   replayed=getattr(reader, "event_replayed", False))
                         if self.home:
                             self.home.consume(event, reader.event_age)
                         if self.management:
                             try:
-                                self.management.consume(event, reader.event_age)
+                                # Cached scans must not start a new authenticated session.
+                                if event.get("type") != "rfid" or not getattr(reader, "event_replayed", False):
+                                    self.management.consume(event, reader.event_age)
                             except sqlite3.Error:
                                 logging.error('Management storage unavailable; sensor acquisition continues')
                     if self.management:

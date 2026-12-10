@@ -36,7 +36,7 @@ class SystemReadinessTests(unittest.TestCase):
         self.assertEqual(system_view(StateStore(demo=True).snapshot())['stage'], 'demo')
 
     def test_all_unconfigured_workspaces_keep_navigation_and_explicit_view(self):
-        client = create_app().test_client()
+        client = create_app(protect=False).test_client()
         for path in ('/', '/system', '/manage', '/manage/sensors', '/manage/cards'):
             with self.subTest(path=path):
                 basic = client.get(path + '?view=basic')

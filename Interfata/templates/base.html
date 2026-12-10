@@ -25,6 +25,7 @@
   </aside>
   {% endif %}
   <main id="content">
+    {% if logout_token %}<form action="{{ nav_url('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ logout_token }}"><input type="submit" value="Sign out"></form>{% endif %}
     {% block content %}{% endblock %}
     <footer class="page-footer"><span>Hearth · Smart home</span><a href="{{ view_switch_url }}">{{ 'Modern browser view' if basic else 'Basic browser view' }}</a></footer>
   </main>

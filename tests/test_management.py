@@ -108,7 +108,7 @@ class ManagementTests(unittest.TestCase):
         self.state.on_sensor_event({'type': 'dht', 'ts': 2, 'temp': 20, 'hum': 40})
         response = self.post('calibration', temperature_offset='1.5', humidity_offset='-2', gas_reference='180')
         self.assertEqual(response.status_code, 303)
-        data = self.client.get('/api/state').json
+        data = self.client.get('/api/state', headers=self.auth).json
         self.assertEqual(data['sensors']['temperature']['value'], 20)
         self.assertEqual(data['sensors']['temperature']['corrected_value'], 21.5)
         self.assertEqual(data['presentation']['sensor_cards'][0]['value'], '21.5')
@@ -184,7 +184,7 @@ class ManagementTests(unittest.TestCase):
         card = self.manager.snapshot()['cards'][0]
         self.assertEqual(card['role'], 'resident')
         self.assertNotIn(uid.encode(), self.manager.path.read_bytes())
-        self.assertNotIn(uid, self.client.get('/api/state').text)
+        self.assertNotIn(uid, self.client.get('/api/state', headers=self.auth).text)
         self.assertEqual(self.post('update_card', card_id=str(card['id']), label='Admin card', role='administrator').status_code, 303)
         restarted = Management(self.state, self.config, clock=lambda: self.now)
         self.assertEqual(restarted.snapshot()['cards'][0]['role'], 'administrator')
