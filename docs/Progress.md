@@ -1,5 +1,9 @@
 # Progress and handoff
 
+Latest source update: **2026-12-10 wireless IoT adaptation**, recorded at the end.
+The working paired service is user-confirmed; new application firmware is locally
+simulated only and still needs target build/upload and validation.
+
 Snapshot: 2026-12-09. Supplied Arduino/Python source review and user-reported kiosk command output are recorded; no independent live hardware inspection was performed in this documentation update. See Kiosk.md for benchmark evidence.
 
 ## Last known status
@@ -223,3 +227,64 @@ and explicit shared-directory/per-file overrides. Manual listener/worker cleanup
 checks passed after removing readiness support. `git diff --check` passed.
 No models/packages or target files were changed; combined native Pi inference
 remains unverified.
+
+## Wireless IoT application adaptation — 2026-12-10
+
+**User evidence:** `iot-protocol-pi/` is the working secure Arduino/Pi wireless
+interface, already installed as a Pi system service. The Arduino and Pi have
+matching keys; workstation interrogation of the paired board is not a valid
+hardware test. No live Pi/Arduino access or queries were attempted for this patch.
+The supplied interface records prior diagnostic transport/service hardware tests;
+those results do not validate the new application firmware.
+
+**Implemented in source:**
+
+- Adapted `Arduino to Rasp/arduinocode.ino` to the unchanged `IoTLink` transport,
+  reusing existing local provisioning. Full DHT/gas/PIR/relay telemetry supports
+  gateway snapshot recovery. Boot/RFID and correlated command replies use events.
+  Fixed RAM queues, bounded strict command parser, four recent duplicate IDs,
+  startup relay-off latch before output mode and no automatic relay decisions.
+- Replaced `arduino_link.py` USB operations with the credential-free local service
+  API, preserving callback/latest/read/relay/ping usage with request-ID correlation
+  and no command retries. Updated the standalone `ArduinoSensors` to IoT; retained
+  `SerialArduinoSensors` and `--port` for explicitly selected old USB firmware.
+  Old handoff-only STREAM/INTERVAL claims and absent filenames are corrected.
+- Added shared `core/iot.py` with device/session validation, snapshot/history
+  recovery, retained/truncated rejection and gateway receipt-age preservation.
+  `main.py --iot-device [ID]` selects its read-only worker; legacy USB and synthetic
+  modes remain exclusive alternatives. Both basic and modern views display the
+  IoT source through `link`/`sensor_source`; `serial` remains a compatibility alias.
+  HTTP never waits for acquisition or sends a command.
+- Documented separate sensor-sketch preparation and the existing key/header reuse
+  in `Arduino to Rasp/PROTOCOL.md`; kept the working diagnostic sketch, transport,
+  service, broker and credentials unchanged. PIR remains D2 as in the actual
+  source; old documentation's D24 remains a physical wiring question.
+
+**Executed on the development workstation only:**
+
+- Existing `/tmp/faciee-ui-venv/bin/python` (managed CPython 3.12.16):
+  `-m unittest discover -s tests -v` — **51 passed**. Includes all prior software
+  checks, new cached-age/session/restart/history-gap/schema cases, request-ID
+  matching/no retry, standalone state updates only on reports, and the actual
+  supplied gateway/client over a temporary Unix socket with **simulated MQTT**,
+  feeding the worker, cache and both Flask views. No real device keys are used.
+- The first socket test attempt was denied by sandbox permissions, not by the
+  application. Rerunning the suite outside that sandbox passed. The socket belongs
+  to a temporary test daemon; the installed Pi service is never contacted.
+- Host `g++ -std=c++11 -Wall -Wextra -Werror` application-sketch simulation (part
+  of the suite): fake peripherals and fake IoTLink; checks command envelope
+  rejection, startup output latch, desired relay state and duplicate handling,
+  reconnect snapshots, DHT failure, RFID and JSON payloads within 384 bytes.
+  This is not an AVR compile or physical actuator test.
+- Separate unchanged transport simulation compiled with host g++ and passed:
+  connect retry, MQTT framing/QoS 1, fragmented commands, retained rejection,
+  keepalive and reconnect. It uses simulated ESP/MQTT, not the paired Arduino.
+
+**Still pending on the target:** AVR/core/library build and SRAM/flash report;
+user upload of the separate sensor sketch with existing `Secrets.h`; physical
+pin/voltage confirmation, combined sensor/ESP UART timing, paired end-to-end
+telemetry and safe explicit command testing; socket latency, Pi CPU/RAM, Dillo
+layout/touch and longer recovery/stability checks. No target flashing, installation,
+package changes, hardware writes, service restarts, firewall/SSH/kiosk changes,
+model modifications, new persistence or automations were performed. The demo
+remains inspiration and manually launched, not a persistent deployment.

@@ -8,7 +8,7 @@ from threading import Event, Thread
 
 
 def load_reader():
-    """Load from the supplied directory with spaces; preserve the original file."""
+    """Load the explicit legacy serial reader from the directory with spaces."""
     name = "_supplied_smart_home_pi_v2"
     if name not in sys.modules:
         path = Path(__file__).resolve().parents[1] / "Arduino to Rasp" / "smart_home_pi_v2.py"
@@ -20,7 +20,7 @@ def load_reader():
         except Exception:
             del sys.modules[name]
             raise
-    return sys.modules[name].ArduinoSensors
+    return sys.modules[name].SerialArduinoSensors
 
 
 class ArduinoWorker(Thread):

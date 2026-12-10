@@ -1,209 +1,183 @@
 /*
-  Osoyoo Smart Home IoT Kit - Arduino Mega 2560
-  MOD: ACHIZITIE DE DATE pentru Raspberry Pi (USB serial)
-
-  Arduino nu ia nicio decizie. Doar:
-    - citeste senzorii si trimite evenimente ca linii JSON (cate una pe linie)
-    - executeaza comenzile primite de la Raspberry Pi (releul)
-
-  Serial: 115200 baud, 8N1, linii terminate cu \n
-
-  ---- Arduino -> Raspberry Pi (o linie JSON per eveniment) ----
-  {"ts":123456,"type":"boot"}
-  {"ts":125000,"type":"dht","temp":23.5,"hum":45}
-  {"ts":125000,"type":"dht","error":1}
-  {"ts":126000,"type":"gas","raw":187}
-  {"ts":127300,"type":"pir","motion":1}          (doar la schimbare + stare initiala)
-  {"ts":128500,"type":"rfid","uid":"231BB5FA"}   (la fiecare scanare)
-  {"ts":129000,"type":"relay","on":1}            (la fiecare schimbare de stare)
-  {"ts":130000,"type":"ack","cmd":"PING"}
-  {"ts":130000,"type":"error","msg":"comanda necunoscuta"}
-
-  "ts" = milisecunde de la pornirea placii (millis()).
-
-  ---- Raspberry Pi -> Arduino (comenzi text, terminate cu \n) ----
-  RELAY 1      porneste releul
-  RELAY 0      opreste releul
-  PING         raspunde cu {"type":"ack","cmd":"PING"}
-
-  Biblioteci necesare (Library Manager):
-    - "DHT sensor library" (Adafruit) + "Adafruit Unified Sensor"
-    - "MFRC522" (GithubCommunity)
-*/
-
+ * Osoyoo Mega acquisition over the existing ESP-AT / IoTLink transport.
+ * Build instructions and application schemas: PROTOCOL.md.
+ * Serial1 belongs exclusively to IoTLink; USB Serial is diagnostics only.
+ * Pi owns decisions. No relay automation. Pin assignments preserved from source.
+ */
 #include <SPI.h>
 #include <MFRC522.h>
 #include <DHT.h>
+#include "IoTLink.h"     // supplied iot-protocol-pi/arduino/IoTNode/IoTLink.h
+#include "Secrets.h"     // existing local device provisioning; never commit
+#include "Command.h"
 
-// ---------- PINI (conform schemei oficiale Osoyoo Mega2560 + Yun Shield) ----------
-#define PIN_GAZ_ANALOG   A1   // MQ-2 AO
-#define PIN_PIR          2    // PIR HC-SR501 (SIG)
-#define PIN_DHT          5    // DHT11 (SIG)
-#define PIN_RELEU        4    // Releu canal 1 (IN1)
+#define PIN_GAZ_ANALOG A1
+#define PIN_PIR 2
+#define PIN_DHT 5
+#define PIN_RELEU 4
+#define PIN_RFID_SS 48
+#define PIN_RFID_RST 49
+#define RELEU_ACTIV_LOW true
 
-// RC522: SCK=52, MOSI=51, MISO=50 (SPI hardware, fixi pe Mega)
-#define PIN_RFID_SS      48   // SDA / SS
-#define PIN_RFID_RST     49   // RST
-
-// ---------- CONFIG ----------
-#define BAUD_RATE        115200
-#define DHTTYPE          DHT11
-#define RELEU_ACTIV_LOW  true   // multe module releu se activeaza cu LOW
-#define INTERVAL_DHT_MS  2000   // DHT11: minim ~1 s intre citiri
-#define INTERVAL_GAZ_MS  1000
-
-DHT dht(PIN_DHT, DHTTYPE);
+DHT dht(PIN_DHT, DHT11);
 MFRC522 rfid(PIN_RFID_SS, PIN_RFID_RST);
+IoTLink link(Serial1, IOT_SSID, IOT_WIFI_PASSWORD, IOT_IDENTITY, IOT_PSK);
 
-bool ultimaStarePIR = false;
-unsigned long tDHT = 0, tGaz = 0;
+bool relayOn = false, motion = false, dhtError = true;
+float temperature = 0, humidity = 0;
+int gasRaw = 0;
+uint32_t tDht = 0, tGas = 0, tRfid = 0, tTelemetry = 0, seenSession = 0;
+bool bootPending = true, telemetryDue = true;
+HomeCommand pendingCommand;
+bool commandPending = false;
 
-char cmdBuf[24];
-byte cmdLen = 0;
+// Fixed FIFO for transient events; telemetry uses the latest sample separately.
+// At most four queued events, one staged command and four remembered IDs.
+char events[4][300];
+uint8_t eventHead = 0, eventCount = 0;
+char completedIds[4][33] = {};
+uint8_t completedNext = 0;
 
-// ---------- Helper: inceputul unei linii JSON ----------
-void inceputEveniment(const __FlashStringHelper *tip) {
-  Serial.print(F("{\"ts\":"));
-  Serial.print(millis());
-  Serial.print(F(",\"type\":\""));
-  Serial.print(tip);
-  Serial.print('"');
+void queueEvent(const char* payload) {
+  if (eventCount >= 4) return;
+  strncpy(events[(eventHead + eventCount) % 4], payload, sizeof events[0] - 1);
+  events[(eventHead + eventCount) % 4][sizeof events[0] - 1] = 0;
+  ++eventCount;
 }
 
-void sfarsitEveniment() {
-  Serial.println('}');
-}
-
-// ---------- Releu ----------
-void setReleu(bool pornit) {
-  if (RELEU_ACTIV_LOW) digitalWrite(PIN_RELEU, pornit ? LOW : HIGH);
-  else                 digitalWrite(PIN_RELEU, pornit ? HIGH : LOW);
-  inceputEveniment(F("relay"));
-  Serial.print(F(",\"on\":"));
-  Serial.print(pornit ? 1 : 0);
-  sfarsitEveniment();
-}
-
-// ---------- Senzori ----------
-void citesteDHT() {
-  float h = dht.readHumidity();
-  float t = dht.readTemperature();
-  inceputEveniment(F("dht"));
-  if (isnan(h) || isnan(t)) {
-    Serial.print(F(",\"error\":1"));
-  } else {
-    Serial.print(F(",\"temp\":"));
-    Serial.print(t, 1);
-    Serial.print(F(",\"hum\":"));
-    Serial.print(h, 0);
-  }
-  sfarsitEveniment();
-}
-
-void citesteGaz() {
-  inceputEveniment(F("gas"));
-  Serial.print(F(",\"raw\":"));
-  Serial.print(analogRead(PIN_GAZ_ANALOG));
-  sfarsitEveniment();
-}
-
-void trimitePIR(bool miscare) {
-  inceputEveniment(F("pir"));
-  Serial.print(F(",\"motion\":"));
-  Serial.print(miscare ? 1 : 0);
-  sfarsitEveniment();
-}
-
-void citestePIR() {
-  bool miscare = digitalRead(PIN_PIR) == HIGH;
-  if (miscare != ultimaStarePIR) {   // doar la schimbare
-    ultimaStarePIR = miscare;
-    trimitePIR(miscare);
+void onCommand(const uint8_t* data, uint16_t size, bool duplicate) {
+  (void)duplicate;  // Request IDs, not MQTT DUP, identify application duplicates.
+  if (commandPending) return;
+  HomeCommand parsed;
+  if (parseHomeCommand(data, size, parsed)) {
+    pendingCommand = parsed;
+    commandPending = true;
   }
 }
 
-void citesteRFID() {
-  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
-
-  inceputEveniment(F("rfid"));
-  Serial.print(F(",\"uid\":\""));
-  for (byte i = 0; i < rfid.uid.size; i++) {
-    if (rfid.uid.uidByte[i] < 0x10) Serial.print('0');
-    Serial.print(rfid.uid.uidByte[i], HEX);
-  }
-  Serial.print('"');
-  sfarsitEveniment();
-
-  rfid.PICC_HaltA();
-  rfid.PCD_StopCrypto1();
+void writeRelay(bool on) {
+  digitalWrite(PIN_RELEU, (on != RELEU_ACTIV_LOW) ? HIGH : LOW);
+  relayOn = on;
 }
 
-// ---------- Comenzi de la Raspberry Pi ----------
-void proceseazaComanda(const char *c) {
-  if (strcmp(c, "RELAY 1") == 0) {
-    setReleu(true);
-  } else if (strcmp(c, "RELAY 0") == 0) {
-    setReleu(false);
-  } else if (strcmp(c, "PING") == 0) {
-    inceputEveniment(F("ack"));
-    Serial.print(F(",\"cmd\":\"PING\""));
-    sfarsitEveniment();
-  } else {
-    inceputEveniment(F("error"));
-    Serial.print(F(",\"msg\":\"comanda necunoscuta\""));
-    sfarsitEveniment();
+void sampleDht() {
+  float h = dht.readHumidity(), t = dht.readTemperature();
+  dhtError = isnan(h) || isnan(t) || t < -40 || t > 80 || h < 0 || h > 100;
+  if (!dhtError) { temperature = t; humidity = h; }
+}
+
+void dhtFields(char* out, size_t cap) {
+  if (dhtError) snprintf(out, cap, "\"error\":1");
+  else {
+    // AVR snprintf does not enable float formatting by default.
+    char t[12], h[12];
+    dtostrf(temperature, 0, 1, t); dtostrf(humidity, 0, 0, h);
+    snprintf(out, cap, "\"temp\":%s,\"hum\":%s", t, h);
   }
 }
 
-void citesteComenzi() {
-  while (Serial.available()) {
-    char c = Serial.read();
-    if (c == '\n' || c == '\r') {
-      if (cmdLen > 0) {
-        cmdBuf[cmdLen] = 0;
-        proceseazaComanda(cmdBuf);
-        cmdLen = 0;
-      }
-    } else if (cmdLen < sizeof(cmdBuf) - 1) {
-      cmdBuf[cmdLen++] = c;
-    } else {
-      cmdLen = 0;   // linie prea lunga: o ignoram
+void fullTelemetry(char* out, size_t cap, const char* id) {
+  char fields[48], correlation[48] = "";
+  dhtFields(fields, sizeof fields);
+  if (id) snprintf(correlation, sizeof correlation, ",\"id\":\"%s\"", id);
+  snprintf(out, cap,
+    "{\"ts\":%lu,\"type\":\"telemetry\"%s,\"dht\":{%s},\"gas\":{\"raw\":%d},"
+    "\"pir\":{\"motion\":%d},\"relay\":{\"on\":%d}}",
+    (unsigned long)millis(), correlation, fields, gasRaw, motion ? 1 : 0, relayOn ? 1 : 0);
+}
+
+void executeCommand() {
+  if (!commandPending || eventCount >= 4) return;
+  commandPending = false;
+  for (uint8_t i = 0; i < 4; ++i) {
+    if (!strcmp(completedIds[i], pendingCommand.id)) {
+      // Do not republish a historical relay result as if it were current state.
+      return;
     }
   }
+  const char* cmd = pendingCommand.cmd;
+  char out[300], fields[160];
+  const char* type = "error";
+  strcpy(fields, "\"msg\":\"unsupported command\"");
+  if (!strcmp(cmd, "RELAY 1") || !strcmp(cmd, "RELAY 0")) {
+    writeRelay(cmd[6] == '1');
+    type = "relay"; snprintf(fields, sizeof fields, "\"on\":%d", relayOn ? 1 : 0);
+    telemetryDue = true;
+  } else if (!strcmp(cmd, "PING")) {
+    type = "ack"; strcpy(fields, "\"cmd\":\"PING\"");
+  } else if (!strcmp(cmd, "READ DHT")) {
+    type = "dht"; dhtFields(fields, sizeof fields);
+  } else if (!strcmp(cmd, "READ GAS")) {
+    type = "gas"; snprintf(fields, sizeof fields, "\"raw\":%d", gasRaw);
+  } else if (!strcmp(cmd, "READ PIR")) {
+    type = "pir"; snprintf(fields, sizeof fields, "\"motion\":%d", motion ? 1 : 0);
+  } else if (!strcmp(cmd, "READ RELAY")) {
+    type = "relay"; snprintf(fields, sizeof fields, "\"on\":%d", relayOn ? 1 : 0);
+  } else if (!strcmp(cmd, "INFO")) {
+    type = "info";
+    strcpy(fields, "\"fw\":\"iot-1\",\"telemetry_ms\":2000,\"dht_ms\":2000,\"gas_ms\":1000");
+  }
+  if (!strcmp(cmd, "READ ALL")) fullTelemetry(out, sizeof out, pendingCommand.id);
+  else snprintf(out, sizeof out, "{\"ts\":%lu,\"type\":\"%s\",\"id\":\"%s\",%s}",
+                (unsigned long)millis(), type, pendingCommand.id, fields);
+  strcpy(completedIds[completedNext], pendingCommand.id);
+  completedNext = (completedNext + 1) % 4;
+  queueEvent(out);
 }
 
-// ---------- Setup / Loop ----------
 void setup() {
-  Serial.begin(BAUD_RATE);
-
+  Serial.begin(115200);
+  Serial1.begin(115200);
   pinMode(PIN_PIR, INPUT);
+  // Set the output latch before making the relay pin an output.
+  writeRelay(false);
   pinMode(PIN_RELEU, OUTPUT);
-
-  dht.begin();
-  SPI.begin();
-  rfid.PCD_Init();
-
-  inceputEveniment(F("boot"));
-  sfarsitEveniment();
-
-  setReleu(false);                 // stare sigura la pornire; Pi-ul decide
-  ultimaStarePIR = digitalRead(PIN_PIR) == HIGH;
-  trimitePIR(ultimaStarePIR);      // stare initiala PIR
+  dht.begin(); SPI.begin(); rfid.PCD_Init();
+  motion = digitalRead(PIN_PIR) == HIGH;
+  gasRaw = analogRead(PIN_GAZ_ANALOG);
+  link.begin(onCommand);
 }
 
 void loop() {
-  unsigned long acum = millis();
-
-  if (acum - tDHT >= INTERVAL_DHT_MS) {
-    tDHT = acum;
-    citesteDHT();
+  link.poll();
+  uint32_t now = millis();
+  if (now - tDht >= 2000UL) { tDht = now; sampleDht(); }
+  link.poll();
+  if (now - tGas >= 1000UL) { tGas = now; gasRaw = analogRead(PIN_GAZ_ANALOG); }
+  motion = digitalRead(PIN_PIR) == HIGH;
+  if (now - tRfid >= 100UL) {
+    tRfid = now;
+    if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+      if (link.connected() && eventCount < 4 && rfid.uid.size <= 10) {
+        char uid[21], out[100];
+        for (byte i = 0; i < rfid.uid.size; ++i)
+          snprintf(uid + i * 2, 3, "%02X", rfid.uid.uidByte[i]);
+        uid[rfid.uid.size * 2] = 0;
+        snprintf(out, sizeof out, "{\"ts\":%lu,\"type\":\"rfid\",\"uid\":\"%s\"}", (unsigned long)now, uid);
+        queueEvent(out);
+      }
+      rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
+    }
   }
-  if (acum - tGaz >= INTERVAL_GAZ_MS) {
-    tGaz = acum;
-    citesteGaz();
+  link.poll();
+  if (!link.connected()) {
+    eventCount = 0; eventHead = 0; commandPending = false;
+    return;
   }
-
-  citestePIR();
-  citesteRFID();
-  citesteComenzi();
+  if (link.sessions() != seenSession) {
+    seenSession = link.sessions(); telemetryDue = true;
+  }
+  executeCommand();
+  if (!link.idle()) return;
+  // Send boot before the first full sample so it cannot clear newer UI values.
+  if (bootPending) {
+    char out[48];
+    snprintf(out, sizeof out, "{\"ts\":%lu,\"type\":\"boot\"}", (unsigned long)now);
+    if (link.publish("event", out)) bootPending = false;
+  } else if (telemetryDue || now - tTelemetry >= 2000UL) {
+    char out[300]; fullTelemetry(out, sizeof out, nullptr);
+    if (link.publish("telemetry", out)) { tTelemetry = now; telemetryDue = false; }
+  } else if (eventCount && link.publish("event", events[eventHead])) {
+    eventHead = (eventHead + 1) % 4; --eventCount;
+  }
 }

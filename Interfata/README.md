@@ -3,11 +3,11 @@
 A manually run demo for inspiration, not the final application or a persistent
 service. It uses two Flask views over one RAM cache. `main.py` in the
 repository root owns startup and data workers; `Interfata/app.py` only serves
-cached state. Importing the application never opens serial, starts a camera or
+cached state. Importing the application never contacts the IoT service, opens serial, starts a camera or
 runs inference. This is a read-only development scaffold with no authentication.
 
 Live AI integration is now available through `--vision`; see [ai/README.md](../ai/README.md)
-for the shared camera, model defaults, orientation and boot configuration. Keep
+for the shared camera, model defaults and orientation. Keep
 the existing prepared AI packages; the web requirements do not install them.
 
 ## Run
@@ -45,21 +45,48 @@ For an empty dashboard with no producers:
 ~/.local/bin/python3.12 main.py
 ```
 
-For actual Arduino readings, first confirm the device path and permissions, then:
+For wireless Arduino readings through the already installed IoT service:
+
+```fish
+~/.local/bin/python3.12 main.py --iot-device esp8266-01
+```
+
+Add `--vision` for the shared camera inference. `--iot-device` alone uses the
+example/default ID `esp8266-01`; select your existing device ID if different.
+`--iot-socket PATH` overrides `/run/iot-controller/control.sock`. The backend
+account needs the service's existing `iot-clients` permissions. No keys, MQTT
+connection, package installation or service reinstall are needed. The adapter
+uses the checkout's credential-free client, falling back to the installed
+`/usr/local/lib/iot-controller/iot_client.py` for demo-only copies.
+
+The new sensor firmware and its preparation instructions are in
+[Arduino to Rasp/PROTOCOL.md](../Arduino%20to%20Rasp/PROTOCOL.md). The existing
+wireless diagnostic sketch only publishes `{"demo":true}`; it cannot provide real
+sensor values to the dashboard. The sensor sketch still needs a target
+build/upload and validation. Matching device/controller keys are preserved.
+Local tests never query the paired hardware.
+
+The worker starts with a full cached snapshot, then polls history with its own
+cursor. It resnapshots on daemon restart, broker session changes or history gaps,
+and preserves gateway receipt ages. Retained/truncated records, other devices,
+old sessions and invalid payloads cannot refresh sensor state. Broker connection
+alone does not establish Arduino liveness. Socket failures show disconnected and
+retry reads every three seconds; caught-up polling is about twice per second.
+The two-second client operation timeout may expire while the gateway is busy.
+HTTP requests only read RAM, so slow IPC never runs in the request handler.
+
+Legacy USB is still explicit, for old USB-compatible firmware only:
 
 ```fish
 ~/.local/bin/python3.12 main.py --serial-port /dev/ttyACM0
 ```
 
-This opens the supplied `Arduino to Rasp/smart_home_pi_v2.py` reader at 115200 baud.
-Opening/reopening serial may reset the Arduino, including its firmware startup
-relay state. There are no relay commands, safety automations or hardware writes
-from this application. A disconnected device is retried every three seconds.
-Ctrl+C stops the web server and worker, closing the port; serial reads have the
-supplied one-second timeout. Starting without `--serial-port` or `--demo` logs a
-warning that sensor acquisition is disabled. The demo has no systemd installation
-or boot configuration. On the Pi it lives at `~/Hackathon/2026/scripts/demo/`;
-models remain separately at `~/Hackathon/2026/models/`.
+It uses `SerialArduinoSensors` at 115200 baud and may reset the board when opening
+or reconnecting. It does not work with the wireless sensor sketch. IoT, USB and
+synthetic demo producers are mutually exclusive. Starting without any source
+logs that acquisition is disabled. Neither dashboard source sends commands or
+runs automations. Ctrl+C/SIGTERM stop producers. The demo remains manually run
+at `~/Hackathon/2026/scripts/demo/`; models remain at `~/Hackathon/2026/models/`.
 
 `--port` changes the default 5000. `--host` changes the loopback bind; deliberately
 select an authorized development interface for device access. Browser selection
@@ -93,7 +120,8 @@ firewall and SSH settings are unchanged.
 | File | Responsibility |
 | --- | --- |
 | `../main.py` | CLI configuration, one producer, web-server lifecycle |
-| `../core/arduino.py` | Adapter for the unchanged supplied reader; reconnect and shutdown |
+| `../core/iot.py` | Installed gateway client, bounded history/snapshot recovery, age preservation |
+| `../core/arduino.py` | Explicit legacy serial adapter; reconnect and shutdown |
 | `../core/server.py` | Bind/listen, producer lifecycle and clean SIGTERM handling |
 | `../core/telemetry.py` | Event schema and range checks for the cache |
 | `../core/state.py` | Lock-protected latest-value state and freshness calculation |
@@ -103,12 +131,13 @@ firewall and SSH settings are unchanged.
 | `presentation.py` | Shared display formatting; no acquisition or model imports |
 | `templates/`, `static/` | Basic and modern presentations |
 
-`StateStore.on_sensor_event(event)` is the event callback for the serial worker.
-It accepts the existing firmware's newline JSON events after the supplied reader
-parses them. Unsupported/invalid events do not refresh cache freshness. The
-adapter ignores `sensors.data` because it is not strictly validated. Input limits
-are sanity checks, not sensor calibration or alarm thresholds. The original
-reader may still emit parsing warnings; its internal buffer/parser is unchanged.
+`StateStore.on_sensor_event(event, age_seconds=0)` accepts validated firmware
+events from either worker. The IoT adapter expands complete snapshots into the
+existing per-sensor contract and passes their gateway receipt ages. Unsupported
+or invalid input does not refresh freshness. RFID contents are not copied into
+web state. `/api/state` exposes transport-neutral `link` and `sensor_source`;
+`serial` remains a compatibility alias for `link`. `Current` means recent valid
+traffic, not authenticated user access or proof of a functioning actuator.
 
 The `ai/worker.py` camera worker publishes directly to the same store, independently
 of HTTP requests. Additional producers can use the same contract:
@@ -137,9 +166,9 @@ carried forward. Confidence values are finite probabilities, not proof of an
 accurate prediction. No per-person identity or camera frames are retained.
 
 Freshness uses a monotonic clock. Gas expires after five seconds, temperature and
-humidity after eight seconds; serial activity expires after eight seconds.
-PIR/relay are explicitly *last reported*, because firmware only emits changes;
-continued gas/DHT traffic cannot verify their physical state. A disconnect marks
+humidity after eight seconds; acquisition activity expires after eight seconds.
+PIR/relay are explicitly *last reported*: wireless snapshots include their latest
+states, while legacy serial emits changes. Neither verifies physical relay state. A disconnect marks
 retained values disconnected; reconnect/boot clears sensor cache. DHT read errors
 clear temperature/humidity. Vision becomes stale five seconds after its frame time.
 These are scaffold display timeouts, not safety policies. Vision timestamps
@@ -154,8 +183,10 @@ visible but loses its current-attention styling.
 ~/.local/bin/python3.12 -m unittest discover -s tests -v
 ```
 
-Tests use standard-library unittest, Flask's test client and a Linux
-pseudo-terminal for the supplied pyserial reader; they do not operate hardware.
+Tests use unittest, Flask's test client, a temporary Unix socket with the supplied
+gateway and simulated MQTT, and a Linux pseudo-terminal for legacy pyserial.
+A host C++ sketch simulation uses fake peripherals/transport. Tests never query
+the paired Arduino, load its keys, or operate physical hardware.
 See `../docs/Progress.md` for actual executed checks and remaining target checks.
 Flask supports Python 3.12 ([upstream installation requirements](https://flask.palletsprojects.com/en/stable/installation/)).
 ARM64 Python 3.12 binary-only dependency resolution was checked locally; it does

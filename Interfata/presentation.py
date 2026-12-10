@@ -81,8 +81,11 @@ def dashboard_view(snapshot):
         vision_cards.append(card)
 
     return {"demo": snapshot["demo"], "generated_at": snapshot["generated_at"],
-            "serial_status": snapshot["serial"]["status"],
-            "serial_label": STATUS[snapshot["serial"]["status"]],
+            "sensor_source": ('Simulated sensors' if snapshot['demo'] else
+                              'Wireless Arduino · IoT' if snapshot['sensor_source'] == 'iot' else
+                              'Arduino · USB serial'),
+            "link_status": snapshot["link"]["status"],
+            "link_label": STATUS[snapshot["link"]["status"]],
             "vision_label": 'Processing error' if vision['status'] == 'error' else STATUS[vision["status"]],
             "vision_source": vision["source"] or "No camera worker connected",
             "sensor_cards": sensor_cards, "vision_cards": vision_cards}

@@ -139,3 +139,29 @@ model files but did not download or alter them. Default model paths use the conf
 directory, outside the demo; `--models-dir` overrides it. The provided test scripts are unchanged. Shared rotation and real Pi
 inference/cadence still need verification. See [ai/README.md](../ai/README.md) for
 run/configuration instructions and explicit local-test limits.
+
+## Wireless application source — 2026-12-10
+
+The user reports `iot-controller.service` working with the paired Arduino and
+matching keys. Use the existing service and managed interpreter; no new packages,
+key rotation/provisioning or service install is part of this source adaptation.
+From the demo root:
+
+```fish
+~/.local/bin/python3.12 main.py --iot-device esp8266-01
+~/.local/bin/python3.12 main.py --iot-device esp8266-01 --vision
+```
+
+Use your existing device identity if different; `--iot-device` alone uses the
+example above. Both commands are manual demo runs. The backend needs existing
+`iot-clients` access to `/run/iot-controller/control.sock`; the browser does not.
+The adapter loads the repo's credential-free client or the installed
+`/usr/local/lib/iot-controller/iot_client.py`, supporting a demo-only checkout.
+No MQTT library/native dependency is added to the application. Do not query the
+paired board from the workstation; local tests use fake devices/keys only.
+
+The new sensor sketch is separate from the preserved diagnostic IoTNode sketch.
+Preparation, build-only command, schema, script behavior/side effects and explicit
+legacy USB fallback are documented in `Arduino to Rasp/PROTOCOL.md`. The new
+firmware needs target AVR compilation/SRAM review, user upload, wiring checks and
+combined sensor/ESP validation. Neither the installed service nor kiosk is changed.

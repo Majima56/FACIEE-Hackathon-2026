@@ -1,12 +1,17 @@
-"""Interfata Arduino Mega - Raspberry Pi. Necesita pyserial."""
+"""Arduino monitor: installed IoT API by default; --port selects legacy USB."""
 import argparse
 import json
 import logging
+from pathlib import Path
+import sys
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Optional
 
-import serial
+# Direct script invocation must also find the shared application adapter.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.iot import DEFAULT_DEVICE, DEFAULT_SOCKET, IoTSensors
 
 
 @dataclass
@@ -22,8 +27,9 @@ class SensorData:
     dht_error: bool = False
 
 
-class ArduinoSensors:
+class SerialArduinoSensors:
     def __init__(self, port='/dev/ttyACM0', baudrate=115200):
+        import serial
         self.connection = serial.Serial(port, baudrate, timeout=1, write_timeout=1)
         self.data = SensorData()
         self._buffer = bytearray()
@@ -97,6 +103,40 @@ class ArduinoSensors:
         self.close()
 
 
+class ArduinoSensors(IoTSensors):
+    """IoT replacement for the standalone reader; keeps the SensorData API."""
+
+    def __init__(self, device=DEFAULT_DEVICE, **kwargs):
+        super().__init__(device, **kwargs)
+        self.data = SensorData()
+        self._data_generation = None
+
+    def read_event(self):
+        event = super().read_event()
+        if self._data_generation != self.generation:
+            self.data = SensorData()
+            self._data_generation = self.generation
+        if event is not None:
+            SerialArduinoSensors._update(self, event)
+            self.data.received_at = time.time() - self.event_age
+        return event
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def set_relay(self, on: bool):
+        """Broker result only; data changes only on a received device report."""
+        if type(on) is not bool:
+            raise ValueError('Relay desired state must be boolean')
+        return self.send('RELAY 1' if on else 'RELAY 0', uuid.uuid4().hex)
+
+    def ping(self):
+        return self.send('PING', uuid.uuid4().hex)
+
+
 def process_event(event, sensors):
     """Adauga aici algoritmii tai. Apelata pentru fiecare eveniment valid."""
     data = sensors.data
@@ -120,20 +160,31 @@ def process_event(event, sensors):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port', default='/dev/ttyACM0')
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--port', help='Explicit legacy USB device (may reset Arduino)')
+    source.add_argument('--device', default=DEFAULT_DEVICE)
+    parser.add_argument('--socket', default=DEFAULT_SOCKET)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     try:
-        with ArduinoSensors(args.port) as sensors:
-            print(f'Conectat la {args.port}. Astept date...')
+        if args.port:
+            sensors = SerialArduinoSensors(args.port)
+        else:
+            sensors = ArduinoSensors(args.device, socket_path=args.socket)
+        try:
+            print('Astept date... (Ctrl+C pentru oprire)')
             while True:
                 event = sensors.read_event()
                 if event is not None:
                     process_event(event, sensors)
+                elif not args.port:
+                    time.sleep(.5)
+        finally:
+            sensors.close()
     except KeyboardInterrupt:
         print('\nCitire oprita.')
-    except serial.SerialException as exc:
-        logging.error('Conexiune seriala: %s', exc)
+    except (OSError, RuntimeError) as exc:
+        logging.error('Conexiune indisponibila: %s', type(exc).__name__)
         return 1
     return 0
 

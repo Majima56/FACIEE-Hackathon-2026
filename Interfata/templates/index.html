@@ -40,7 +40,7 @@
     <noscript><div class="notice">Automatic updates need JavaScript. This is a snapshot; <a href="/?view=modern">reload readings</a> or use the <a href="/?view=basic">basic view</a>.</div></noscript>
     <div id="transport-message" class="notice transport-notice" role="status" aria-live="polite" hidden></div>
     <section class="connection-strip" aria-label="Data sources">
-      <div><span class="source-icon" aria-hidden="true">◉</span><div><span class="source-title">{{ 'Simulated sensors' if dashboard.demo else 'Arduino sensors' }}</span><strong id="serial-status" data-status="{{ dashboard.serial_status }}">{{ dashboard.serial_label }}</strong></div></div>
+      <div><span class="source-icon" aria-hidden="true">◉</span><div><span class="source-title">{{ dashboard.sensor_source }}</span><strong id="link-status" data-status="{{ dashboard.link_status }}">{{ dashboard.link_label }}</strong></div></div>
       <div><span class="source-icon" aria-hidden="true">◎</span><div><span class="source-title">AI observations</span><strong id="vision-status">{{ dashboard.vision_label }}</strong></div></div>
       <div class="update-control"><div><label for="auto-update">Automatic updates</label><span id="update-cadence">About every second</span></div><input id="auto-update" type="checkbox" checked></div>
     </section>

@@ -37,7 +37,7 @@ Use an ID, date, status, decision, alternatives considered (if relevant), eviden
 
 ## 2026-12-09 acquisition implementation
 
-- **D15 — Implemented in source, hardware unverified:** USB serial with newline-delimited JSON telemetry and text commands at 115200 baud. Basis: S4–S5 and user request for a Pi sensor reader. Network transport is not used in this implementation; final deployment validation remains open.
+- **D15 — Historical; superseded for wireless acquisition by D30:** USB serial with newline-delimited JSON telemetry and text commands at 115200 baud. Basis: S4–S5 and user request for a Pi sensor reader. Retained as an explicit legacy fallback requiring USB-compatible firmware.
 - **D16 — Implemented in source, hardware unverified:** Arduino owns acquisition and relay execution; Pi owns future algorithms. Latest values are kept in RAM by `SensorData`; no persistence or automatic decisions. Basis: S4–S5. The RAM model is an implementation choice, not a final storage decision.
 
 ## 2026-12-09 kiosk implementation
@@ -67,3 +67,8 @@ Use an ID, date, status, decision, alternatives considered (if relevant), eviden
 ## 2026-12-10 clarified demo scope
 
 - **D29 — User-confirmed scope/layout:** The UI at `~/Hackathon/2026/scripts/demo/` is a manually run demo for inspiration, not the final implementation and not to be installed as a persistent systemd unit in its current state. Models stay separately at `~/Hackathon/2026/models/`. Resolve from that shared directory or explicit CLI overrides; do not copy models into the demo or infer their path from the demo checkout.
+
+## 2026-12-10 existing wireless interface integration
+
+- **D30 — User-selected / underlying service user-confirmed working:** Adapt acquisition and the illustrative dashboard to the supplied `iot-protocol-pi` local Unix-socket API. Matching provisioned keys and the installed controller service are preserved; no second MQTT controller or workstation interrogation of paired hardware. Supersedes USB-only D15 for this path; old USB remains an explicit fallback with old firmware.
+- **D31 — Implemented in source / local simulation tested; new target application pending:** One full sensor telemetry payload per device, expanded into existing per-sensor events by a shared credential-free adapter; snapshot/history recovery preserves receipt age and rejects retained/old-session data. Explicit commands carry IDs and use bounded firmware duplicate suppression; no automatic command replay or dashboard actuation. This is demo integration, not a final deployment/persistence/safety policy. Basis: user's request to patch `Arduino to Rasp` and `Interfata` to the working service. Existing pin assignments preserved; D2 versus the old handoff's D24 remains unresolved hardware evidence.

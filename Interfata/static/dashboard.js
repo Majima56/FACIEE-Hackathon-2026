@@ -31,9 +31,9 @@
         card.querySelector(`[data-field="${field}"]`).textContent = item[field];
       }
     }
-    const serial = document.getElementById("serial-status");
-    serial.textContent = view.serial_label;
-    serial.dataset.status = view.serial_status;
+    const link = document.getElementById("link-status");
+    link.textContent = view.link_label;
+    link.dataset.status = view.link_status;
     document.getElementById("vision-status").textContent = view.vision_label;
     document.getElementById("vision-source").textContent = view.vision_source;
     const time = document.getElementById("snapshot-time");
@@ -61,8 +61,8 @@
       notice(toggle.checked ? "" : "Updates paused. Readings are a snapshot; use Refresh now to update.");
     } catch (_) {
       markSnapshot("Update unavailable");
-      document.getElementById("serial-status").textContent = "Unverified";
-      document.getElementById("serial-status").dataset.status = "stale";
+      document.getElementById("link-status").textContent = "Unverified";
+      document.getElementById("link-status").dataset.status = "stale";
       document.getElementById("vision-status").textContent = "Unverified";
       notice("Cannot reach the dashboard. Displayed values are an older snapshot; their current state is unknown.");
     } finally {

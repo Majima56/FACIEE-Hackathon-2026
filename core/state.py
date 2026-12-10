@@ -12,13 +12,14 @@ from core.vision import VisionResult
 
 SENSOR_KEYS = ("temperature", "humidity", "gas_raw", "motion", "rfid_seen", "relay_on")
 PERIODIC_TTL = {"temperature": 8, "humidity": 8, "gas_raw": 5}
-SERIAL_TTL = 8
+LINK_TTL = 8
 VISION_TTL = 5
 
 
 class StateStore:
-    def __init__(self, *, demo=False, clock=time.monotonic):
+    def __init__(self, *, demo=False, clock=time.monotonic, source='serial'):
         self.demo = demo
+        self.source = 'demo' if demo else source
         self._clock = clock
         self._lock = Lock()
         self._connected = False
@@ -31,26 +32,31 @@ class StateStore:
 
     def set_connected(self, connected):
         with self._lock:
-            # A new serial session must not revive old change-only PIR/relay data.
+            # A new acquisition session must not revive old PIR/relay data.
             if connected and not self._connected:
                 self._readings.clear()
                 self._last_event = None
             self._connected = connected
 
-    def on_sensor_event(self, event):
+    def on_sensor_event(self, event, *, age_seconds=0):
         """Acquisition callback. Invalid events do not refresh timestamps."""
         try:
             updates = readings_from_event(event)
         except ValueError:
             return False
+        if (type(age_seconds) not in (int, float) or not math.isfinite(age_seconds)
+                or age_seconds < 0):
+            return False
         with self._lock:
-            now = self._clock()
+            now = self._clock() - age_seconds
             if event["type"] == "boot":
                 self._readings.clear()
             for key, value in updates.items():
+                if key in self._readings and self._readings[key]['at'] > now:
+                    continue
                 self._readings[key] = {"value": value, "at": now,
                                        "error": event["type"] == "dht" and value is None}
-            self._last_event = now
+            self._last_event = now if self._last_event is None else max(self._last_event, now)
         return True
 
     def set_vision_status(self, status, message):
@@ -84,7 +90,7 @@ class StateStore:
             elif link_age is None:
                 link_status = "waiting"
             else:
-                link_status = "current" if link_age <= SERIAL_TTL else "stale"
+                link_status = "current" if link_age <= LINK_TTL else "stale"
             sensors = {}
             for key in SENSOR_KEYS:
                 reading = self._readings.get(key)
@@ -112,7 +118,9 @@ class StateStore:
             vision.update(status=status, message=self._vision_message,
                           age_seconds=self._age(vision_age))
             return {"demo": self.demo,
+                    "sensor_source": self.source,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "link": {"status": link_status, "age_seconds": self._age(link_age)},
                     "serial": {"status": link_status, "age_seconds": self._age(link_age)},
                     "sensors": sensors, "vision": vision}
 

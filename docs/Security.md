@@ -112,3 +112,28 @@ working tree. No target installation or security-control change was made by the
 agent. Existing kiosk isolation remains intact; future deployment and access
 policy are not established by the demo. Shared model paths now point outside the
 demo to the supplied `~/Hackathon/2026/models/` location.
+
+## Existing IoT service application boundary — 2026-12-10
+
+The user reports the wireless service working with matching device/controller
+keys. The new adapter never reads/changes keys or opens MQTT; it calls the existing
+local Unix API. `iot-clients` membership remains a privileged command capability,
+not browser/user authentication. Both dashboard presentations remain read-only
+with no socket/command forwarding route. Backend authorization for future actuator
+UI remains open. `Secrets.h` is ignored; the new sketch reuses local provisioning.
+
+Selected-device schema validation, bounded snapshot/event expansion, per-reading
+receipt ages, retained/truncated rejection, current broker session checks and
+restart/gap resnapshot prevent cached records from being presented as fresh live
+observations. These checks do not prove sensor correctness, capture time or
+physical actuator feedback. RFID UID stays out of dashboard state; manual sensor
+monitors/callback caches can still contain it.
+
+Explicit commands use a strict bounded two-field envelope and request IDs. Manual
+waits require a matching ID/type; broker PUBACK remains acceptance only. Firmware
+stages outside the callback, reserves a response slot and ignores four recent
+completed IDs. Commands are never retried automatically. Missing replies or socket
+failures can still mean uncertain execution; suppression is not durable and no
+command-expiry policy exists. Network failure leaves the existing desired relay
+state; startup off is not a certified safe state. No automation, persistence,
+key changes, service configuration or real hardware operation was performed.

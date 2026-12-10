@@ -38,6 +38,9 @@ Read only the additional documents relevant to the task. Inspect the actual repo
 
 ## Current acquisition implementation (2026-12-09)
 
+Historical USB guidance; the user-authorized wireless adaptation below supersedes
+the transport restriction for this task.
+
 Preserve the supplied `arduinocode.ino` / `smart_home.py` USB serial contract documented in `docs/Architecture.md`. Arduino acquires data and executes relay commands; future decision logic belongs on the Pi. Use the existing uv environment for pyserial. Treat latest-value RAM state as potentially stale; RFID UID is not authentication. Hardware integration remains unverified. Do not replace the transport, introduce persistence or activate relay automation without user direction.
 
 ## Current kiosk handoff (2026-12-09)
@@ -87,3 +90,24 @@ never infer their location from the demo checkout. The previous `deploy/` assets
 and `core/systemd.py` were removed from the working tree; no target units were
 installed/changed by the agent. Preserve the existing persistent kiosk service.
 Do not promote demo implementation choices to final application decisions.
+
+## Wireless IoT application handoff (2026-12-10)
+
+User supplied `iot-protocol-pi/`, reports its Pi controller system service working
+and confirms matching Arduino/Pi keys. Do not interrogate the paired Arduino from
+the workstation, read/recreate keys or start another MQTT controller. Use the
+installed local Unix-socket API through the credential-free client. Local tests
+use simulated devices only. The new sensor application is in
+`Arduino to Rasp/arduinocode.ino` plus `Command.h`; it reuses the unchanged
+`IoTLink.h` and existing local `Secrets.h`. The supplied diagnostic IoTNode sketch
+and service remain unchanged. New sensor firmware still needs target AVR
+build/upload, SRAM/wiring and combined sensor/ESP validation.
+
+`main.py --iot-device [ID]` selects read-only IoT acquisition, exclusive with demo
+and legacy `--serial-port`. Full snapshots cover all four sensor groups; ID-based
+manual commands are never retried automatically. Retained/old-session/truncated
+records cannot refresh state, and cached gateway receipt age is preserved. The
+dashboard still has no write routes/automation. The previous handoff's PIR D24
+conflicts with actual source D2, which was preserved pending physical confirmation.
+See `Arduino to Rasp/PROTOCOL.md` and `docs/Progress.md`. No kiosk/service/model or
+target system changes are part of this source adaptation.

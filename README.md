@@ -9,3 +9,9 @@ remain at `~/Hackathon/2026/models/`. This demo is not a persistent service.
 
 Live gesture/fall/people observations: [ai/README.md](ai/README.md) explains
 `--vision`, the existing model assets and target verification limits.
+
+Wireless acquisition through the existing IoT service: run
+`~/.local/bin/python3.12 main.py --iot-device esp8266-01` from the demo root,
+adding `--vision` if wanted. The new sensor sketch, matching-key preservation,
+manual API and target validation limits are documented in
+[Arduino to Rasp/PROTOCOL.md](Arduino%20to%20Rasp/PROTOCOL.md).

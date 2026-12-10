@@ -10,11 +10,17 @@ flowchart TD
   RemoteUI -. Shared backend .-> Pi[Pi 4 / DietPi application]
   LocalUI -. Shared backend .-> Pi
   Cam[Pi Camera 2] -. Capture integration pending .-> Pi
-  Pi <-->|USB serial / JSON events and text commands| Arduino[Arduino Mega]
+  Pi <-->|Local Unix socket API| Gateway[Installed IoT controller service]
+  Gateway <-->|Local MQTT| Broker[Mosquitto]
+  Broker <-->|Wireless MQTT / TLS-PSK| Arduino[Arduino Mega / ESP-AT / IoTLink]
   Arduino --> Devices[PIR / MQ-2 / DHT11 / RFID / relay]
 ```
 
-The solid Arduino links represent the supplied source implementation, not verified physical wiring or deployment. Arduino acquires sensor data and executes relay commands; the Pi owns decision logic. The web application is one logical system with two presentation layers, not a promise of any particular process layout. Local and remote views must use the same application state, validation and control logic. This supersedes the earlier identical-page approach (D17).
+The user reports the wireless transport/service working with matching keys
+(2026-12-10); the new sensor sketch/dashboard integration is source-tested only.
+Arduino acquires sensor data and executes explicit relay commands; the Pi owns
+decision logic. The web application shares state and logic across both views.
+The wireless integration below supersedes the historical USB-only implementation.
 
 ## System boundaries
 
@@ -24,7 +30,7 @@ The solid Arduino links represent the supplied source implementation, not verifi
 | Remote interaction | Web UI | VPN versus public web, authentication, reachability, TLS |
 | Application runtime | Pi 4 / 4 GB; prepared Python environment; Flask scaffold in source | Target deployment, production serving, authentication; no persistence selected |
 | Vision | Pi Camera 2 available | Working capture path, frame rate, optional ML use |
-| Microcontroller | Arduino Mega + Wi-Fi shield provided | USB serial implemented in supplied source; physical connection and recovery testing pending |
+| Microcontroller | Arduino Mega + ESP-AT / IoTLink; wireless service user-confirmed working | New sensor application firmware build/upload, wiring and recovery validation pending |
 | Peripherals | Hardware listed in Contest.md | Firmware pin assignments and sample rates defined; physical wiring, calibration and safe states pending |
 
 ## Suggested separation (not approved implementation)
@@ -40,7 +46,7 @@ Keep hardware acquisition/control separate from presentation so UI activity does
 - What information may be collected, persisted, displayed or sent remotely? Who is authorized to access it?
 - What should happen when the network, camera, sensor or microcontroller fails?
 
-## Implemented acquisition interface (2026-12-09)
+## Historical USB acquisition interface (2026-12-09; wireless update below)
 
 Evidence: supplied `arduinocode.ino` and `smart_home.py` (S4–S5). USB serial at 115200 baud, 8N1, newline-delimited JSON from Arduino; newline-terminated text commands from Pi. Every firmware event includes `ts` (Arduino uptime in milliseconds, not wall-clock time).
 
@@ -139,3 +145,58 @@ Default model resolution now uses the confirmed shared directory, with explicit
 CLI overrides. The proposed persistent demo service and readiness integration
 were withdrawn. The existing deployed kiosk remains unchanged; final backend
 startup/publication and kiosk endpoint remain open.
+
+## Wireless sensor application integration — 2026-12-10
+
+The user supplied `iot-protocol-pi/`, reports its controller system service working
+on the Pi, and confirms matching provisioned Arduino/Pi keys. That service remains
+the sole MQTT controller. `core/iot.py` imports only its credential-free local
+client, from the checkout or the installed `/usr/local/lib/iot-controller/` copy.
+No direct device interrogation from the workstation or service replacement occurs.
+
+```text
+Mega sensor sketch -> IoTLink / ESP-AT -> existing broker/controller service
+                                            |
+                                local Unix socket (read-only polling)
+                                            |
+                                      IoTWorker -> StateStore
+                                                    |
+                                         existing two Flask views
+```
+
+`Arduino to Rasp/arduinocode.ino` is a new application sketch using the unchanged
+transport header and the existing local provisioning header. It publishes one
+complete `telemetry` snapshot about every two seconds, covering DHT, gas, PIR and
+relay; this fits the service's one-record-per-device/topic snapshot cache. RFID
+and boot are transient `event` records. The Python adapter expands the aggregate
+into the original validated per-sensor events. It does not interpret diagnostic
+`{"demo":true}` as a sensor reading. Sensor application schemas/build instructions
+are in `Arduino to Rasp/PROTOCOL.md`; the original diagnostic sketch is unchanged.
+
+`main.py --iot-device [ID]` selects one read-only IoT worker, mutually exclusive
+with synthetic demo or legacy USB acquisition, independently of vision. It starts
+with a device snapshot then consumes bounded history using `(instance, cursor)`.
+Disconnect/session changes, daemon restart and history gaps invalidate/resnapshot
+state. Only current-session, selected-device, non-retained/non-truncated valid
+records are admitted. Gateway wall-clock receipt age is converted to the cache's
+monotonic age; cached startup/history records cannot acquire a fresh timestamp.
+This does not measure sensor exposure age or network transit delay. No HTTP
+request calls the gateway or performs acquisition/inference. `link` and
+`sensor_source` describe acquisition in the API; `serial` remains a compatibility
+alias for existing readers. Source-specific labels appear in both UI views.
+
+`ArduinoLink` now sends explicit commands through the same local API using
+`{"cmd":"...","id":"<32 lowercase hex>"}`. `PING`, `INFO`, cached `READ` requests
+and desired-state relay commands receive ID-correlated events. No automatic
+command retry or dashboard write route exists. Firmware stages commands outside
+the transport callback, reserves response capacity before execution, and suppresses
+the last four completed IDs without replaying old state. This is bounded RAM
+suppression, not durable delivery, expiry or exactly-once execution. Telemetry,
+transient event queues, cursor/state and duplicate IDs remain non-durable.
+
+The user-authorized transport adaptation supersedes the earlier instruction to
+preserve USB as the acquisition path. USB remains explicitly selectable with old
+firmware. Pin settings are preserved, including PIR D2; the old handoff's D24
+claim conflicts and still needs physical confirmation. New application firmware
+is not uploaded or hardware-verified. Final deployment/authentication choices,
+existing service credentials, kiosk and model assets remain unchanged.

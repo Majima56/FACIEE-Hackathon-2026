@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Run the dashboard with optional serial acquisition and shared camera inference."""
+"""Run the demo with optional IoT/serial acquisition and shared camera inference."""
 
 import argparse
 import logging
 from pathlib import Path
+import re
 
 from ai.worker import VisionWorker
 from core.arduino import ArduinoWorker
 from core.demo import DemoWorker
+from core.iot import DEFAULT_DEVICE, DEFAULT_SOCKET, IoTWorker
 from core.server import serve
 from core.state import StateStore
 from Interfata.app import create_app
@@ -20,6 +22,10 @@ def parse_args(argv=None):
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--serial-port", help="Arduino device, e.g. /dev/ttyACM0; opening may reset it")
     source.add_argument("--demo", action="store_true", help="Use explicitly labelled synthetic readings")
+    source.add_argument('--iot-device', nargs='?', const=DEFAULT_DEVICE,
+                        help=f'Read the installed IoT service (default device: {DEFAULT_DEVICE})')
+    parser.add_argument('--iot-socket', default=DEFAULT_SOCKET,
+                        help='Local IoT gateway Unix socket path')
     parser.add_argument('--vision', action='store_true',
                         help='Enable live gesture, pose/fall and pose-count inference')
     parser.add_argument('--models-dir', type=Path,
@@ -34,6 +40,8 @@ def parse_args(argv=None):
     parser.add_argument('--vision-fps', type=float, default=3,
                         help='Maximum inference cycles/second (default: 3; capture is 10 FPS)')
     args = parser.parse_args(argv)
+    if args.iot_device is not None and not re.fullmatch(r'[A-Za-z0-9_-]{1,48}', args.iot_device):
+        parser.error('--iot-device must be a device ID of 1–48 letters, digits, underscores or hyphens')
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
     if not .5 <= args.vision_fps <= 10:
@@ -51,11 +59,12 @@ def parse_args(argv=None):
 def main():
     args = parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    state = StateStore(demo=args.demo)
+    state = StateStore(demo=args.demo, source='iot' if args.iot_device else 'serial')
     worker = (DemoWorker(state) if args.demo else
+              IoTWorker(state, args.iot_device, socket_path=args.iot_socket) if args.iot_device else
               ArduinoWorker(state, args.serial_port) if args.serial_port else None)
     if worker is None:
-        logging.warning("Sensor acquisition is disabled; pass --serial-port DEVICE for Arduino readings")
+        logging.warning("Sensor acquisition is disabled; pass --iot-device for wireless Arduino readings")
     workers = [worker] if worker else []
     if args.vision:
         workers.append(VisionWorker(state, args.gesture_model, args.pose_model,

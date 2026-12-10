@@ -10,7 +10,7 @@
   <h1>Hearth · Home readings</h1>
   {% if dashboard.demo %}<p class="notice"><strong>DEMO: all readings are simulated. No hardware connected.</strong></p>{% endif %}
   <form action="/" method="get"><p><input type="hidden" name="view" value="basic"><input type="submit" value="Refresh readings"></p></form>
-  <p><strong>{{ 'Simulated sensors' if dashboard.demo else 'Arduino' }}:</strong> {{ dashboard.serial_label }} &nbsp; <strong>AI:</strong> {{ dashboard.vision_label }}</p>
+  <p><strong>{{ dashboard.sensor_source }}:</strong> {{ dashboard.link_label }} &nbsp; <strong>AI:</strong> {{ dashboard.vision_label }}</p>
   <p>This page is a snapshot. Use Refresh readings to update it.</p>
   <h2>Sensor readings</h2>
   <table summary="Sensor readings, units, validity and time since last received">

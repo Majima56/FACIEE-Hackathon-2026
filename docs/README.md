@@ -57,3 +57,13 @@ path used for the supplied Python reader discussed in S5; the source is unchange
 The original contest sources remain unchanged. Live AI is not implemented;
 `core/vision.py` is a typed integration contract with opt-in synthetic demo data.
 Local software evidence and unresolved hardware/deployment work are in Progress.md.
+
+## Wireless integration evidence — 2026-12-10
+
+The user supplied `iot-protocol-pi/`, reports its installed Pi service working and
+confirms paired Arduino/Pi keys. The interface specification records prior
+hardware tests of its diagnostic sketch; those are not tests of the new sensor
+application. `Arduino to Rasp/PROTOCOL.md` now documents the actual wireless
+application files, not the absent files/commands described by its old handoff.
+The new integration has workstation simulation/socket/UI checks only. The original
+contest source files, provisioned keys, diagnostic firmware and service are unchanged.
