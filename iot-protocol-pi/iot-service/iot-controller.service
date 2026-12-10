@@ -1,0 +1,32 @@
+[Unit]
+Description=Hackathon IoT controller and local API
+Wants=mosquitto.service
+After=mosquitto.service
+
+[Service]
+Type=simple
+User=iot-controller
+Group=iot-clients
+WorkingDirectory=/usr/local/lib/iot-controller
+ExecStart=/usr/bin/python3 -B /usr/local/lib/iot-controller/iot_service.py
+LoadCredential=psk:/etc/iot-controller/psk
+RuntimeDirectory=iot-controller
+RuntimeDirectoryMode=0750
+UMask=0077
+Restart=always
+RestartSec=2s
+TimeoutStopSec=15s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target
