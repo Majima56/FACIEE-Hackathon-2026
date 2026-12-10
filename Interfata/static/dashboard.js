@@ -21,8 +21,14 @@
     });
   }
 
-  function render(view) {
-    for (const item of [...view.sensor_cards, ...view.vision_cards]) {
+  function render(view, system) {
+    const readiness = document.querySelector('[data-system-readiness]');
+    if (readiness && system) {
+      readiness.dataset.stage = system.stage;
+      readiness.querySelector('[data-readiness-title]').textContent = system.title;
+      readiness.querySelector('[data-readiness-detail]').textContent = system.detail;
+    }
+    for (const item of [...view.sensor_cards, ...view.vision_cards, ...(view.derived_cards || [])]) {
       const card = document.querySelector(`[data-card="${item.id}"]`);
       if (!card) continue;
       card.dataset.status = item.status;
@@ -34,6 +40,9 @@
     const link = document.getElementById("link-status");
     link.textContent = view.link_label;
     link.dataset.status = view.link_status;
+    const sensorMessage = document.getElementById('sensor-message');
+    sensorMessage.textContent = view.link_message || '';
+    sensorMessage.hidden = !view.link_message;
     document.getElementById("vision-status").textContent = view.vision_label;
     document.getElementById("vision-source").textContent = view.vision_source;
     const time = document.getElementById("snapshot-time");
@@ -57,10 +66,16 @@
       const response = await fetch("/api/state", { cache: "no-store", signal: controller.signal });
       if (!response.ok) throw new Error("Dashboard unavailable");
       const data = await response.json();
-      render(data.presentation);
+      render(data.presentation, data.system);
       notice(toggle.checked ? "" : "Updates paused. Readings are a snapshot; use Refresh now to update.");
     } catch (_) {
       markSnapshot("Update unavailable");
+      const readiness = document.querySelector('[data-system-readiness]');
+      if (readiness) {
+        readiness.dataset.stage = 'snapshot';
+        readiness.querySelector('[data-readiness-title]').textContent = 'Dashboard updates are unavailable';
+        readiness.querySelector('[data-readiness-detail]').textContent = 'Displayed values are an older snapshot. Their current state is unknown.';
+      }
       document.getElementById("link-status").textContent = "Unverified";
       document.getElementById("link-status").dataset.status = "stale";
       document.getElementById("vision-status").textContent = "Unverified";

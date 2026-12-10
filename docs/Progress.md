@@ -288,3 +288,274 @@ layout/touch and longer recovery/stability checks. No target flashing, installat
 package changes, hardware writes, service restarts, firewall/SSH/kiosk changes,
 model modifications, new persistence or automations were performed. The demo
 remains inspiration and manually launched, not a persistent deployment.
+
+## Waiting-for-data diagnosis — 2026-12-10
+
+**Confirmed from user-provided Pi cache output:** the local API succeeds, the
+broker is connected, and `esp8266-01` has current-session, non-retained,
+non-truncated telemetry containing only `{"demo":true}`. The running Arduino
+program is producing diagnostic traffic, not sensor measurements. The UI's empty
+readings are therefore consistent with the data received, not evidence that the
+matching keys or service are broken. No live hardware query was made by the agent.
+Uploading the sensor program is a required deployment step; syncing Python/source
+files onto the Pi does not change the Arduino's running program. The user had not
+recognized the term "sketch"; it means that Arduino program. No sensor firmware
+upload or working sensor telemetry has been confirmed.
+
+**Source fix:** the adapter now gives a sanitized explanation for diagnostic-only
+payloads, no selected-device sensor records, rejected old-session/retained/truncated
+records, invalid timestamps, JSON/schema errors and local API failures. The
+worker publishes it as cached `link.message`; basic/modern views and the API show
+it without exposing device payloads/UIDs or performing HTTP-triggered acquisition.
+Valid telemetry clears the explanation. Diagnostic traffic remains excluded from
+sensor freshness and cannot fabricate measurements.
+
+**Local verification:** 55 unittest checks passed in the existing workstation
+CPython 3.12 environment, including four new diagnostic-message/worker-recovery
+cases, the exact `{"demo":true}` payload, both Flask views, redaction, and the
+prior simulated Unix-socket/firmware tests. `git diff --check` passed. Tests use
+fake peripherals/MQTT and a temporary local socket; they do not contact paired
+hardware. New application build/upload and real telemetry remain pending. Existing
+keys, IoT service, diagnostic source, kiosk and AI packages/models are unchanged.
+
+## Requested system management — 2026-12-10
+
+**User scope:** the Pi should manage setup/checks/corrections/parameters and RFID
+registration/deletion/roles. User selected **Administrator and Resident only**.
+The current wireless interface has no firmware-upload facility; source changes
+cannot cause the diagnostic Arduino program to acquire sensors. That remains an
+explicit separate build/upload using the existing provisioning header, not an
+automatic or agent-executed flash.
+
+**Implemented in source:**
+
+- `/manage` in the same Flask app, linked from both views, with ordinary HTML
+  forms and no JavaScript. Opt-in `--management-config`; explicit terminal
+  `--init-management` prompts for a private administrator password and creates
+  a 0600 config in a 0700 directory. No default password or IoT key access.
+- Browser HTTP Basic, per-form CSRF, same-origin checks when Origin is supplied,
+  ten failed logins/minute throttle, bounded request bodies, remote-HTTP rejection
+  (localhost/SSH forwarding or actual HTTPS required). RFID UID never logs a user
+  into management; public read-only dashboard behavior remains as before.
+- Private standard-library SQLite stores HMACed normalized UID plus label/role
+  and Pi reference corrections, without raw UID, sensor history or pending jobs.
+  Explicit 60-second new/live scan enrollment, duplicate protection, role/label
+  editing and confirmed deletion; expired/disconnected/reset enrollments cancel.
+- Temperature/humidity reference offsets keep raw readings intact and display
+  separate corrected values; gas raw reference/difference makes no ppm or safety
+  claim. Hardware MQ-2 calibration/PIR adjustments are not fabricated as remote
+  functions. No correction can operate a relay.
+- One bounded background job for `INFO` or validated `PARAMS`, run by the existing
+  IoT worker. Automatic INFO follows fresh telemetry per connection/boot. Broker
+  acceptance, device confirmation, errors, timeout and uncertain delivery are
+  distinct. No command retry/replay; HTTP handlers do not call IoT/flash hardware.
+- Sensor sketch reports `iot-2` and accepts atomic DHT/gas/telemetry intervals
+  within documented bounds. ID/value-matched responses update observed settings
+  and display freshness limits. Runtime intervals reset with the Arduino; the
+  app rechecks rather than reapplying old commands. Original diagnostic sketch,
+  transport, installed service and matching keys remain unchanged.
+
+**Executed locally only:** 67 unittest checks passed under the existing managed
+workstation Python 3.12 environment. New tests cover private config creation/
+permissions/no overwrite, authentication/CSRF/origin/transport restrictions/login
+throttle, ordinary escaped forms, persistent corrections with raw values intact,
+queue/confirmation/timeout/delivery semantics, enrollment cutoff/expiry/reset,
+private UID-HMAC registry, role changes/deletion/persistence and lack of RFID login,
+and a simulated worker handshake. Host C++ sketch simulation now covers valid/
+invalid/overflow interval commands and verifies parameter changes do not switch
+relays. Existing simulated Unix-socket, legacy serial, vision and UI checks pass.
+`git diff --check` passes. No live Pi/Arduino tests or queries were attempted.
+
+**Target work remaining:** new AVR build/SRAM/flash report and user upload,
+actual parameter/scan traffic and resets, native SQLite import/private file setup,
+Dillo Basic-auth/forms/touch behavior, password-check cost and combined Pi load.
+No real management credential/database was created, installed service restarted,
+board flashed, actuator operated or model/package/kiosk/security setting changed.
+The demo is still manually launched for inspiration, not a persistent deployment.
+See Interfata/README.md for initialization, SSH forwarding, paths, side effects,
+retention/recovery and feature limitations.
+
+## Cohesion goal progress and completion audit — 2026-12-10
+
+**Goal-turn classification: progress.** The previous features were not a coherent
+operator workflow. This pass changed authoritative runtime/UI/state behavior and
+added evidence through the composed application, rather than redefining success
+around separate passing unit tests. The broader goal remains active; complete
+physical system operation has not been established.
+
+**Implemented and locally verified:**
+
+- One `core.runtime.build_runtime` composition root for the existing Flask server,
+  state, manager and workers. A disabled source identifies itself explicitly.
+  The user's concurrent source move into SmartHome is respected; core/paths.py
+  centralizes the Arduino application, transport and client locations. No duplicate
+  legacy source trees were recreated. Standalone adapters/imports and native host
+  sketch tests follow the moved files.
+- Shared application shell/navigation and basic/modern selection across Overview,
+  System, Device, Sensors and RFID. Explicit view choice survives links/forms/
+  redirects. Small-screen navigation no longer hides all inactive destinations.
+  Raw sensor checks use human-readable labels/statuses and keep Pi corrections
+  separate. Controls reflect capabilities/pending state, with backend validation.
+- Typed gateway availability, broker connection, diagnostic input and sensor
+  freshness support one System/readiness view. Public metadata is RAM-only and
+  excludes registry names, UID hashes and job IDs. The modern overview updates
+  readiness with readings and marks both unknown if polling fails.
+- Structured operation state distinguishes queued/sending/broker accepted/device
+  confirmed/not sent/timed out/unknown/interrupted/mismatched/applied-but-unsaved.
+  Confirmed-but-unsaved parameter changes report storage failure rather than
+  pretending persistence succeeded.
+- User explicitly selected automatic sampling restoration. Only device-confirmed
+  user intent is saved. After a new compatible INFO, differing desired intervals
+  restore once; unknown delivery is not retried in that connection, and later
+  manual checks cannot loop restoration. Relay state and actuator jobs are excluded.
+- Authenticated canonical Arduino source ZIP: source, local headers, instructions
+  and SHA-256 provenance, without provisioning files, keys or compiled images.
+  Nothing compiles/flashes in HTTP. Missing sources produce a clear unavailable
+  result; the package does not claim a hardware build or signature.
+
+**Evidence:** the full suite passed 74 checks after the source relocation fix,
+including a new operator flow using the actual runtime, real local HTTP and the
+actual service/client Unix socket with simulated MQTT/device behavior. The flow
+moves from diagnostic-only traffic to readings and INFO, changes sampling through
+HTTP with matching confirmation, enrolls/edits cards, restarts the composed app/
+simulated board, confirms automatic restoration, verifies registry persistence,
+and deletes a registration. It verifies no relay/flash command is sent and no raw
+UID or registry label enters public state. Unit checks also distinguish readiness,
+saved versus unconfirmed intent and view/navigation selection. A subsequent small
+readiness refinement is covered by targeted checks recorded in the next update.
+
+Headless Chromium rendered System, Sensors and RFID at desktop size, Sensors at
+390px width, and basic cards. Navigation was visible and no horizontal overflow
+was found. Browser checks also verified diagnostic-to-receiving readiness updates
+and snapshot/unknown state after injected fetch failure. Screenshots are temporary
+workstation fixtures under /tmp/faciee-*-desktop.png, /tmp/faciee-sensors-mobile.png
+and /tmp/faciee-cards-basic.png. This is Chromium, not a Dillo hardware result.
+All preview listeners/threads and test sockets were stopped on completion. No
+paired Arduino/Pi query, real private config, flashing, actuation or target
+service/security/model/package changes were performed.
+
+**Completion audit against the actual intended system:**
+
+| Requirement / gate | Authoritative evidence | Result |
+| --- | --- | --- |
+| One runtime and connected operator navigation | core/runtime.py, shared base, operator workflow, browser renders | Verified locally |
+| Distinguish transport from sensor readiness | typed IPC conditions, state, readiness tests and live DOM checks | Verified locally |
+| Settings survive and reconcile safely | confirmation-only persistence, real HTTP/IPC restart workflow | Verified in simulation; paired board unverified |
+| Registry roles/enrollment/edit/delete persist | private SQLite and composed workflow | Verified in simulation; physical reader unverified |
+| Source package excludes keys | authenticated ZIP tests and exact three-file allowlist | Verified locally; not a compiled firmware image |
+| Sensor firmware builds/fits Mega and runs all peripherals | No AVR/core toolchain or target output available | Not proven |
+| Paired sensor-to-service-to-app operation | User previously supplied diagnostic payload only | Not proven for new sensor application |
+| Dillo login/forms/touch and combined Pi resources | No new target evidence | Not proven |
+| RFID enrollment binds to a physical scan after arming | Current cutoff is gateway receipt time, not sensor capture time | Residual gap: delayed upstream event could predate arming; device-side enrollment correlation needs work |
+| Concrete resident-authorized household behavior | Asked user to specify monitoring versus named device controls | Awaiting intent; do not invent actuation or infer UID authentication |
+
+Source and local workflow improvements do not close these physical/behavioral
+requirements. Keep the goal active; do not label this a completed deployed system.
+
+## Device-correlated enrollment and actual AVR build — 2026-12-10
+
+The enrollment race noted in the audit above is now closed in source: INFO reports
+`rfid_enrollment:1`, ENROLL arms the reader with its request ID, and the next scan
+carries `enrollment_id`. Pi registration requires the active ID plus receipt-age/
+window checks. Missing, mismatched and previous-window tags cannot enroll. An
+unconfirmed arming may still complete only with its matching tagged scan; otherwise
+cancel/expiry/reconnect prevents registration. This does not turn UID into strong
+identity authentication. The integrated HTTP/IPC workflow now waits for device
+arming, then uses a tagged scan. 77 checks passed, including new race/unsupported-
+firmware/lost-ACK cases and native host sketch payload checks.
+
+An existing Arduino IDE CLI/toolchain was found outside PATH and used without
+installing/upgrading anything. Actual AVR compile passed for
+`arduino:avr:mega:cpu=atmega2560`, Arduino AVR core 1.8.8, CLI 1.6.0, DHT sensor
+library 1.4.7, Adafruit Unified Sensor 1.1.15 and MFRC522 1.4.12. It used the
+canonical source ZIP plus an explicitly dummy build-only Secrets.h in
+/tmp/faciee-avr-validation/SmartHome; no paired credential was read or used.
+Output: 20,880 bytes flash (of 253,952), 5,374 bytes global RAM (of 8,192), leaving
+2,818 bytes for stack/heap. Warnings were unused nothrow parameters in the Arduino
+core, not application compile errors. Runtime stack use, peripherals and transport
+remain physical-test gates. No board/port enumeration, upload or hardware query
+was performed. Build/cache/output paths were under /tmp; user toolchain/libraries
+were only read.
+
+The user's latest direction adds a concrete household policy context: possible
+door key, intruder alarm arming/disarming and user-level console. User selected
+**card plus resident PIN**. Real door wiring/output mapping is still unspecified;
+no relay may be assumed to be a lock or gas cutoff. User also requested refactoring
+`sensors processed/procesare_senzori_alerte.py` to the wireless backend and separating
+software sensors, decisions and action execution. This extends the active work;
+the old script's duplicate serial reader, hard-coded UID, boolean-contract mismatch,
+implicit toggles, raw-UID logs and unsafe/unconfirmed relay claims are being
+replaced by the shared runtime and explicit layer boundaries. Source integration
+and tests for this new layer are still in progress at this point in the record.
+
+## Shared household implementation and card-plus-PIN verification — 2026-12-10
+
+Source integration is now implemented. This supersedes the earlier "in progress"
+paragraph and the audit's open enrollment-correlation/unspecified-resident-behavior
+rows; it does not close physical target-validation rows. The user selected card
+plus PIN and Administrator/Resident roles, requested possible door/alarm/user
+console scenarios and separation of software sensors from decisions/actions.
+
+- `sensors/derived.py` computes observations only. `policies/` makes logical gas
+  and security decisions, returning intents. `actions/dispatcher.py` records or
+  blocks outcomes. `core/home.py` orchestrates on the existing sensor worker;
+  `sensors processed` delegates to this runtime rather than creating a second
+  serial/wireless reader. Its README documents inputs, CLI aliases, old behavior
+  removed and experimental thresholds. No hard-coded UID, implicit RFID toggle,
+  automatic relay write or outbound webhook delivery remains in that entrypoint.
+- Firmware includes DHT/gas acquisition `sample_ts` in full telemetry and cached
+  READ replies. Gateway receipt age plus device-sample age determine freshness;
+  repeated snapshots cannot fake a three-sample gas streak. Old aggregate
+  payloads without timing still display values but cannot establish that pattern.
+- Cards page sets a hashed 6–12 digit PIN. A separate ordinary fresh registered
+  scan plus PIN authenticates `/console/account`; enrollment scans do not sign
+  in. Bounded 15-minute RAM sessions, CSRF, HTTPS/localhost guard and throttling
+  apply. Card deletion/PIN changes revoke, role updates apply immediately.
+  Resident cards request logical arm/disarm/access and change their PIN;
+  Administrator cards may also reset the experimental gas alert with fresh-low
+  input. Device/registry administration retains its separate admin password.
+- Shared Household/Resident views show logical modes and actual action outcomes.
+  Alarm mode/gas latch persist privately without actuator replay; interrupted
+  arming restores armed. Missing inputs remain unknown and do not silently clear
+  latches. Public state excludes card identities, PINs and alarm mode. Requests
+  and 32 action outcomes are RAM-only. Storage failures are visible with explicit
+  administrative retry, not a failing write every acquisition tick.
+- Physical door/cutoff/ventilation execution remains blocked; an intrusion alert
+  is a recorded software result, not a siren/delivery confirmation. The agent
+  asked for actual door/siren mapping and activation polarity; no answer or
+  permission to operate these outputs has been inferred.
+
+Executed workstation verification: **90 tests passed** with the managed Python
+3.12 fixture environment. The actual composed runtime/HTTP/Unix API workflow now
+covers diagnostic firmware → readings → INFO/PARAMS confirmation and persistence
+→ correlated ENROLL → roles/PIN setup → ordinary scan/console → logical arming,
+motion intrusion, blocked door request and gas latch → restart and saved-state/
+sampling reconciliation → deletion. Only MQTT/device/peripherals are simulated.
+Firmware host checks also verify acquisition timestamps and cached READ replies.
+Resident tests include both factors, stale/tagged scans, forged role/CSRF,
+Administrator-vs-Resident reset permission, expiry/logout/PIN change/deletion and
+no card privilege escalation into management. Existing AI/serial/readiness tests
+remain green. No paired hardware was interrogated.
+
+Desktop/mobile/basic Chromium previews pass using an ephemeral localhost fixture;
+Household and PIN-authenticated Resident views share navigation/styling. Resident
+mobile layout has no horizontal overflow; action outcomes use readable flow
+instead of cramped table columns. Basic pages contain no JavaScript and use
+basic.css. This does not prove Dillo prompts/forms/touch on the Pi.
+
+Final actual AVR compile passed for Mega 2560 after the sample-timestamp changes:
+**21,126 bytes flash / 253,952; 5,422 bytes globals / 8,192; 2,770 bytes available
+for stack/heap**. Existing CLI/core/libraries are the versions recorded above.
+Source came from the canonical credential-free ZIP; dummy build-only Secrets.h
+and all output/cache/staging were under `/tmp/faciee-avr-final-xr9ymros`. Only
+Arduino core unused-nothrow-parameter warnings appeared. No packages downloaded,
+real credential read, board/port enumeration, upload or physical actuation.
+This supersedes the audit's missing-AVR-toolchain row; it does not prove runtime
+stack margin, shield timing, sensors or paired communication.
+
+Outstanding target work: explicitly checked sensor-sketch installation using the
+existing keys, real peripheral/transport operation (including PIR D2 vs old D24
+handoff), Dillo authentication/forms, Pi latency/resources and any real lock/siren/
+notification integration. Services, firewall, kiosk URL, AI packages/models and
+the working pairing remain unchanged. The source system is integrated; a
+completed deployed physical IoT system is not claimed.

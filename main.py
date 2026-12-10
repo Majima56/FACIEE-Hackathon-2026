@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
-"""Run the demo with optional IoT/serial acquisition and shared camera inference."""
+"""Run the shared smart-home application, wireless acquisition and optional camera inference."""
 
 import argparse
 import logging
 from pathlib import Path
 import re
+import getpass
 
-from ai.worker import VisionWorker
-from core.arduino import ArduinoWorker
-from core.demo import DemoWorker
-from core.iot import DEFAULT_DEVICE, DEFAULT_SOCKET, IoTWorker
+from core.management import ManagementConfig
+from core.iot import DEFAULT_DEVICE, DEFAULT_SOCKET
+from core.runtime import build_runtime
 from core.server import serve
-from core.state import StateStore
-from Interfata.app import create_app
 
 
 def parse_args(argv=None):
@@ -22,10 +20,22 @@ def parse_args(argv=None):
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--serial-port", help="Arduino device, e.g. /dev/ttyACM0; opening may reset it")
     source.add_argument("--demo", action="store_true", help="Use explicitly labelled synthetic readings")
-    source.add_argument('--iot-device', nargs='?', const=DEFAULT_DEVICE,
+    source.add_argument('--iot-device', '--device', nargs='?', const=DEFAULT_DEVICE,
                         help=f'Read the installed IoT service (default device: {DEFAULT_DEVICE})')
-    parser.add_argument('--iot-socket', default=DEFAULT_SOCKET,
+    parser.add_argument('--iot-socket', '--socket', default=DEFAULT_SOCKET,
                         help='Local IoT gateway Unix socket path')
+    management = parser.add_mutually_exclusive_group()
+    management.add_argument('--init-management', type=Path, metavar='PRIVATE_CONFIG',
+                            help='Create private admin configuration, prompting for a password, then exit')
+    management.add_argument('--management-config', type=Path,
+                            help='Enable password-protected management with a private local configuration')
+    parser.add_argument('--gas-high', '--threshold', type=int, default=400,
+                        help='Experimental raw ADC high threshold; not a calibrated safety limit')
+    parser.add_argument('--gas-low', '--safe-threshold', type=int, default=300)
+    parser.add_argument('--gas-consecutive', type=int, default=3)
+    parser.add_argument('--gas-cooldown', type=float, default=15)
+    parser.add_argument('--gas-auto-reset', '--auto-reset', action='store_true')
+    parser.add_argument('--arm-delay', type=float, default=30)
     parser.add_argument('--vision', action='store_true',
                         help='Enable live gesture, pose/fall and pose-count inference')
     parser.add_argument('--models-dir', type=Path,
@@ -40,6 +50,10 @@ def parse_args(argv=None):
     parser.add_argument('--vision-fps', type=float, default=3,
                         help='Maximum inference cycles/second (default: 3; capture is 10 FPS)')
     args = parser.parse_args(argv)
+    if not 0 <= args.gas_low < args.gas_high <= 1023:
+        parser.error('Gas ADC bounds require 0 <= --gas-low < --gas-high <= 1023')
+    if not 1 <= args.gas_consecutive <= 20 or not 0 <= args.gas_cooldown <= 600 or not 0 <= args.arm_delay <= 300:
+        parser.error('Invalid software sensor count, cooldown or arming delay')
     if args.iot_device is not None and not re.fullmatch(r'[A-Za-z0-9_-]{1,48}', args.iot_device):
         parser.error('--iot-device must be a device ID of 1–48 letters, digits, underscores or hyphens')
     if not 1 <= args.port <= 65535:
@@ -59,20 +73,20 @@ def parse_args(argv=None):
 def main():
     args = parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    state = StateStore(demo=args.demo, source='iot' if args.iot_device else 'serial')
-    worker = (DemoWorker(state) if args.demo else
-              IoTWorker(state, args.iot_device, socket_path=args.iot_socket) if args.iot_device else
-              ArduinoWorker(state, args.serial_port) if args.serial_port else None)
-    if worker is None:
-        logging.warning("Sensor acquisition is disabled; pass --iot-device for wireless Arduino readings")
-    workers = [worker] if worker else []
-    if args.vision:
-        workers.append(VisionWorker(state, args.gesture_model, args.pose_model,
-                                    rotation=args.camera_rotation, fps=args.vision_fps))
-    elif not args.demo:
-        logging.warning('AI processing is disabled; pass --vision to use the shared model directory')
-    # One process, one serial reader, one camera, no reloader.
-    serve(create_app(state), host=args.host, port=args.port, workers=workers)
+    if args.init_management:
+        password = getpass.getpass('New administrator password (at least 12 characters): ')
+        if password != getpass.getpass('Repeat administrator password: '):
+            raise SystemExit('Passwords do not match')
+        try:
+            path = ManagementConfig.initialize(args.init_management, password)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(str(exc)) from None
+        logging.info('Administrator configuration created at %s; browser username is admin', path)
+        return
+    runtime = build_runtime(args)
+    if not runtime.workers:
+        logging.warning('No sensor source configured; open System for setup status')
+    serve(runtime.app, host=args.host, port=args.port, workers=runtime.workers)
 
 
 if __name__ == "__main__":

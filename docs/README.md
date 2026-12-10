@@ -67,3 +67,34 @@ application. `Arduino to Rasp/PROTOCOL.md` now documents the actual wireless
 application files, not the absent files/commands described by its old handoff.
 The new integration has workstation simulation/socket/UI checks only. The original
 contest source files, provisioned keys, diagnostic firmware and service are unchanged.
+
+## Requested management source evidence — 2026-12-10
+
+The user asked for a system management UI and selected Administrator/Resident RFID
+roles. Source now provides opt-in administration in the existing Flask app with
+private registry/correction persistence and an iot-2 sampling-parameter extension.
+Recorded tests are workstation simulations/private temporary files only; no real
+credential/configuration was created and no paired hardware queried or flashed.
+Prior read-only/no-persistence statements remain history for the dashboard-only
+version. Development, Security, Architecture and Progress describe the new scope;
+Interfata/README.md documents actual startup and recovery behavior.
+
+## Cohesion audit — 2026-12-10
+
+The goal follow-up now records an actual composed runtime/operator workflow,
+shared navigation and typed readiness, automatic sampling restoration explicitly
+selected by the user, and an authenticated source-only installation aid. The
+Arduino source move into SmartHome was observed in the working tree and preserved.
+Progress.md contains the requirement-by-requirement audit, local HTTP/IPC/browser
+evidence and unresolved physical/behavioral gates. Source improvements do not
+supersede the contest brief or prove a completed deployed IoT system.
+
+## Household source follow-up — 2026-12-10
+
+User requested door/alarm/user-console scenarios and wireless software sensors,
+choosing card plus PIN. New sensors/policies/actions boundaries and shared worker
+orchestration are documented in sensors processed/README.md and Architecture.
+Security/Design-decisions describe authentication, persistence and blocked
+physical outputs. Progress records the composed simulated workflow, browser
+checks and actual AVR compile with dummy credentials. No paired hardware test
+or physical lock/siren mapping is inferred from this source evidence.

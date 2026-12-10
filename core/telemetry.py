@@ -26,6 +26,8 @@ def readings_from_event(event):
     timestamp = event.get("ts")
     if type(timestamp) is not int or not 0 <= timestamp <= 0xFFFFFFFF:
         raise ValueError("Invalid Arduino uptime")
+    if 'sample_ts' in event and (type(event['sample_ts']) is not int or not 0 <= event['sample_ts'] <= 0xFFFFFFFF):
+        raise ValueError('Invalid sample uptime')
     kind = event.get("type")
     try:
         if kind == "boot":
@@ -51,7 +53,7 @@ def readings_from_event(event):
             if not isinstance(uid, str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}){4,10}", uid):
                 raise ValueError("Invalid RFID UID")
             return {"rfid_seen": True}
-        if kind == "ack" and event.get("cmd") == "PING":
+        if kind == "ack" and event.get("cmd") in ("PING", "ENROLL"):
             return {}
     except KeyError as exc:
         raise ValueError("Missing event field") from exc

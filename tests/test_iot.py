@@ -86,6 +86,80 @@ class IoTTests(unittest.TestCase):
             self.assertIn('Stale', html)
         self.assertNotIn('command', [op for op, _ in self.api.calls])
 
+    def test_device_sample_age_is_preserved_in_addition_to_gateway_cache_age(self):
+        sample = dict(SAMPLE, ts=10000, dht={'temp': 23.5, 'hum': 45, 'sample_ts': 4000},
+                      gas={'raw': 187, 'sample_ts': 2000})
+        self.api.rows = [self.api.row(sample)]
+        self.assertEqual(self.reader.read_event()['type'], 'dht')
+        self.assertEqual(self.reader.event_age, 26)
+        self.assertEqual(self.reader.read_event()['type'], 'gas')
+        self.assertEqual(self.reader.event_age, 28)
+
+    def test_diagnostic_firmware_payload_explains_wait_without_inventing_readings(self):
+        self.api.rows = [self.api.row({'demo': True})]
+        self.assertEqual(self.drain(), [])
+        self.assertTrue(self.reader.connected)
+        self.assertIn('Diagnostic-only', self.reader.message)
+        state = StateStore(source='iot')
+        state.set_connected(True)
+        state.set_link_message(self.reader.message)
+        data = state.snapshot()
+        self.assertEqual(data['link']['status'], 'waiting')
+        self.assertTrue(all(r['value'] is None for r in data['sensors'].values()))
+        client = create_app(state).test_client()
+        self.assertIn('Diagnostic-only', client.get('/api/state').json['link']['message'])
+        for view in ('basic', 'modern'):
+            self.assertIn('contains no sensor readings', client.get('/?view=' + view).text)
+        self.assertTrue(all(op in ('snapshot', 'status', 'events') for op, _ in self.api.calls))
+
+    def test_rejection_messages_distinguish_filters_without_echoing_payload(self):
+        original = self.api.rows[0]
+        for changes, text in (
+            ({'session': 0}, 'earlier broker session'),
+            ({'retained': True}, 'Retained'),
+            ({'truncated': True}, 'truncated'),
+            ({'received_at': 121}, 'Pi clock'),
+            ({'payload': '{secret-uid'}, 'not valid'),
+            ({'payload': json.dumps({'uid': '231BB5FA'})}, 'sensor schema'),
+            ({'payload': json.dumps(dict(SAMPLE, id='bad'))}, 'sensor schema'),
+        ):
+            with self.subTest(changes=changes):
+                self.api.rows = [dict(original, **changes)]
+                self.reader.invalidate()
+                self.assertEqual(self.drain(), [])
+                self.assertIn(text, self.reader.message)
+                self.assertNotIn('231BB5FA', self.reader.message)
+                self.assertNotIn('secret-uid', self.reader.message)
+
+    def test_no_selected_device_records_gives_configuration_hint(self):
+        self.api.rows = [dict(self.api.rows[0], device='another-device')]
+        self.assertEqual(self.drain(), [])
+        self.assertIn('Check the device ID', self.reader.message)
+
+    def test_worker_updates_waiting_reason_and_clears_it_after_valid_telemetry(self):
+        self.api.rows = [self.api.row({'demo': True})]
+        state = StateStore(source='iot')
+        worker = IoTWorker(state, reader_factory=lambda *a, **k: self.reader,
+                           poll_seconds=.001)
+        worker.start()
+        try:
+            deadline = time.monotonic() + 2
+            while not state.snapshot()['link']['message'] and time.monotonic() < deadline:
+                time.sleep(.001)
+            self.assertEqual(state.snapshot()['link']['status'], 'waiting')
+            self.assertIn('Diagnostic-only', state.snapshot()['link']['message'])
+            self.api.seq = 2
+            self.api.history = [self.api.row(SAMPLE)]
+            deadline = time.monotonic() + 2
+            while state.snapshot()['sensors']['relay_on']['value'] is None and time.monotonic() < deadline:
+                time.sleep(.001)
+            self.assertEqual(state.snapshot()['sensors']['gas_raw']['value'], 187)
+            self.assertIsNone(state.snapshot()['link']['message'])
+        finally:
+            worker.stop()
+            worker.join(3)
+        self.assertFalse(worker.is_alive())
+
     def test_bad_wrong_device_retained_truncated_and_old_session_do_not_refresh(self):
         original = self.api.rows[0]
         variants = [dict(original, **change) for change in (
@@ -156,7 +230,7 @@ class IoTTests(unittest.TestCase):
         self.assertAlmostEqual(reader.data.received_at, time.time() - 20, delta=.2)
 
     def test_command_response_requires_matching_id_and_never_retries(self):
-        module = load_module('manual_iot_link', ROOT / 'Arduino to Rasp/arduino_link.py')
+        module = load_module('manual_iot_link', ROOT / 'SmartHome/Arduino to Rasp/arduino_link.py')
         link = module.ArduinoLink(reader_factory=lambda *a, **k: self.reader)
         calls = []
 

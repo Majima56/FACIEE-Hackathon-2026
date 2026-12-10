@@ -17,14 +17,20 @@ VISION_TTL = 5
 
 
 class StateStore:
-    def __init__(self, *, demo=False, clock=time.monotonic, source='serial'):
+    def __init__(self, *, demo=False, clock=time.monotonic, source='disabled'):
         self.demo = demo
         self.source = 'demo' if demo else source
         self._clock = clock
         self._lock = Lock()
         self._connected = False
         self._last_event = None
+        self._link_message = None
+        self._transport = {'available': False, 'broker_connected': False, 'condition': 'unavailable'}
         self._readings = {}
+        self._calibration = {'temperature_offset': 0.0, 'humidity_offset': 0.0, 'gas_reference': None}
+        self._periodic_ttl = dict(PERIODIC_TTL)
+        self._link_ttl = LINK_TTL
+        self._software = None
         self._vision = None
         self._vision_at = None
         self._vision_status = 'unavailable'
@@ -59,6 +65,31 @@ class StateStore:
             self._last_event = now if self._last_event is None else max(self._last_event, now)
         return True
 
+    def set_link_message(self, message):
+        """Store an adapter-owned explanation; never pass raw device payloads."""
+        with self._lock:
+            self._link_message = message
+
+    def set_transport(self, *, available, broker_connected, condition):
+        with self._lock:
+            self._transport = dict(available=available, broker_connected=broker_connected, condition=condition)
+
+    def set_calibration(self, calibration):
+        with self._lock:
+            self._calibration = dict(calibration)
+
+    def set_sample_intervals(self, dht_ms, gas_ms, telemetry_ms):
+        with self._lock:
+            self._link_ttl = max(LINK_TTL, telemetry_ms / 1000 * 3 + 2)
+            self._periodic_ttl = {
+                'temperature': max(8, max(dht_ms, telemetry_ms) / 1000 * 3 + 2),
+                'humidity': max(8, max(dht_ms, telemetry_ms) / 1000 * 3 + 2),
+                'gas_raw': max(5, max(gas_ms, telemetry_ms) / 1000 * 3 + 2)}
+
+    def publish_software(self, observations):
+        with self._lock:
+            self._software = deepcopy(observations)
+
     def set_vision_status(self, status, message):
         if status not in ('starting', 'error', 'unavailable'):
             raise ValueError('Invalid vision lifecycle status')
@@ -90,7 +121,7 @@ class StateStore:
             elif link_age is None:
                 link_status = "waiting"
             else:
-                link_status = "current" if link_age <= LINK_TTL else "stale"
+                link_status = "current" if link_age <= self._link_ttl else "stale"
             sensors = {}
             for key in SENSOR_KEYS:
                 reading = self._readings.get(key)
@@ -101,13 +132,18 @@ class StateStore:
                         status = "error"
                     elif link_status != "current":
                         status = "disconnected" if not self._connected else "stale"
-                    elif key in PERIODIC_TTL:
-                        status = "current" if age <= PERIODIC_TTL[key] else "stale"
+                    elif key in self._periodic_ttl:
+                        status = "current" if age <= self._periodic_ttl[key] else "stale"
                     else:
                         # PIR/relay only emit on change; a heartbeat is not a sample.
                         status = "last_reported"
                 sensors[key] = {"value": reading["value"] if reading else None,
                                 "status": status, "age_seconds": self._age(age)}
+                if key in ('temperature', 'humidity'):
+                    offset = self._calibration[key + '_offset']
+                    raw = sensors[key]['value']
+                    sensors[key]['correction'] = offset
+                    sensors[key]['corrected_value'] = None if raw is None else raw + offset
             vision_age = None if self._vision_at is None else max(0, now - self._vision_at)
             vision = deepcopy(self._vision) if self._vision else {
                 "source": None, "hand_signals": None,
@@ -119,8 +155,13 @@ class StateStore:
                           age_seconds=self._age(vision_age))
             return {"demo": self.demo,
                     "sensor_source": self.source,
+                    "transport": dict(self._transport),
+                    "software_sensors": deepcopy(self._software),
+                    "freshness_limits": {**self._periodic_ttl, 'link': self._link_ttl},
+                    "calibration": dict(self._calibration),
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                    "link": {"status": link_status, "age_seconds": self._age(link_age)},
+                    "link": {"status": link_status, "age_seconds": self._age(link_age),
+                             "message": self._link_message},
                     "serial": {"status": link_status, "age_seconds": self._age(link_age)},
                     "sensors": sensors, "vision": vision}
 

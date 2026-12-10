@@ -1,37 +1,18 @@
+{% extends 'base.html' %}
 {% macro card(item, vision=false) -%}
 <article class="reading-card {{ 'vision-card' if vision else '' }} {{ 'attention' if item.attention else '' }}" data-card="{{ item.id }}" data-status="{{ item.status }}">
   <div class="card-heading">
     <h3>{{ item.title }}</h3>
-    <span class="sensor-mark" aria-hidden="true">{{ {'temperature':'°','humidity':'%','gas_raw':'≈','motion':'◉','relay_on':'⏻','rfid_seen':'▤','hand_signals':'✋','possible_fall':'◇','people_count':'◎'}[item.id] }}</span>
+    <span class="sensor-mark" aria-hidden="true">{{ {'temperature':'°','humidity':'%','gas_raw':'≈','motion':'◉','relay_on':'⏻','rfid_seen':'▤','hand_signals':'✋','possible_fall':'◇','people_count':'◎','gas_pattern':'≈','motion_context':'◉'}[item.id] }}</span>
   </div>
   <p class="reading"><span data-field="value">{{ item.value }}</span> <span class="unit">{{ item.unit }}</span></p>
   <p class="card-detail" data-field="detail">{{ item.detail }}</p>
   <div class="card-footer"><span class="status" data-field="status_label">{{ item.status_label }}</span><span data-field="age">{{ item.age }}</span></div>
 </article>
 {%- endmacro %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>Home overview · Hearth</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
-  <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
-</head>
-<body>
-  <a class="skip-link" href="#overview">Skip to readings</a>
-  <aside class="sidebar">
-    <a class="brand" href="/" aria-label="Hearth home"><span class="brand-symbol" aria-hidden="true">⌂</span>hearth<span class="brand-dot">.</span></a>
-    <p class="brand-caption">A little more connected.</p>
-    <nav aria-label="Dashboard navigation">
-      <a class="nav-link active" href="#overview"><span aria-hidden="true">▦</span> Overview</a>
-      <a class="nav-link" href="#sensors"><span aria-hidden="true">◉</span> Sensors</a>
-      <a class="nav-link" href="#vision"><span aria-hidden="true">◎</span> AI observations</a>
-    </nav>
-    <div class="sidebar-footer"><span class="home-outline" aria-hidden="true">⌂</span><strong>One home. One view.</strong><p>A shared view of your environment.</p><a href="/?view=basic">Open basic view</a></div>
-  </aside>
-  <main id="overview">
+{% block title %}Home overview{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>{% endblock %}
+{% block content %}
     <header class="page-header">
       <div><p class="eyebrow">YOUR CONNECTED SPACE</p><h1>Home overview<span>.</span></h1><p class="intro">A clear view of your sensors and AI observations.</p></div>
       <div class="header-actions"><span class="mode-label">{{ 'Demo mode' if dashboard.demo else 'Read-only dashboard' }}</span><button type="button" id="refresh">Refresh now</button></div>
@@ -39,6 +20,8 @@
     {% if dashboard.demo %}<div class="notice demo-notice"><strong>Demo mode</strong> All readings and detections are simulated. No hardware is connected.</div>{% endif %}
     <noscript><div class="notice">Automatic updates need JavaScript. This is a snapshot; <a href="/?view=modern">reload readings</a> or use the <a href="/?view=basic">basic view</a>.</div></noscript>
     <div id="transport-message" class="notice transport-notice" role="status" aria-live="polite" hidden></div>
+    <div id="sensor-message" class="notice transport-notice" role="status" aria-live="polite"{% if not dashboard.link_message %} hidden{% endif %}>{{ dashboard.link_message or '' }}</div>
+<section class="app-panel readiness" data-system-readiness data-stage="{{ system.stage }}"><h2 data-readiness-title>{{ system.title }}</h2><p data-readiness-detail>{{ system.detail }}</p><p><a href="{{ nav_url('system') }}">System status and setup</a></p></section>
     <section class="connection-strip" aria-label="Data sources">
       <div><span class="source-icon" aria-hidden="true">◉</span><div><span class="source-title">{{ dashboard.sensor_source }}</span><strong id="link-status" data-status="{{ dashboard.link_status }}">{{ dashboard.link_label }}</strong></div></div>
       <div><span class="source-icon" aria-hidden="true">◎</span><div><span class="source-title">AI observations</span><strong id="vision-status">{{ dashboard.vision_label }}</strong></div></div>
@@ -48,12 +31,11 @@
       <div class="section-heading"><div><p class="eyebrow">THE ENVIRONMENT</p><h2 id="sensor-heading">Around your home</h2></div><span class="section-note">6 sensor readings</span></div>
       <div class="sensor-grid">{% for item in dashboard.sensor_cards %}{{ card(item) }}{% endfor %}</div>
     </section>
+    {% if dashboard.derived_cards %}<section id="derived" class="app-panel"><h2>Derived observations</h2><p>Software sensors combine validated signals. Policies and action outcomes are separate.</p><div class="sensor-grid">{% for item in dashboard.derived_cards %}{{ card(item) }}{% endfor %}</div></section>{% endif %}
     <section id="vision" aria-labelledby="vision-heading">
       <div class="section-heading"><div><p class="eyebrow">A LITTLE MORE AWARENESS</p><h2 id="vision-heading">AI observations</h2></div><span class="section-note" id="vision-source">{{ dashboard.vision_source }}</span></div>
       <div class="vision-grid">{% for item in dashboard.vision_cards %}{{ card(item, true) }}{% endfor %}</div>
       <p class="vision-note">Fall indications are experimental. A missing or stale result does not mean a person is safe.</p>
     </section>
-    <footer class="page-footer"><span>Page snapshot: <time id="snapshot-time" datetime="{{ dashboard.generated_at }}">{{ dashboard.generated_at }}</time></span><a href="/?view=basic">Basic browser view</a></footer>
-  </main>
-</body>
-</html>
+<p class="snapshot-note">Page snapshot: <time id="snapshot-time" datetime="{{ dashboard.generated_at }}">{{ dashboard.generated_at }}</time></p>
+{% endblock %}

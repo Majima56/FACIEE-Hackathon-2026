@@ -7,9 +7,10 @@ from core.vision import HandSignal, VisionResult
 
 
 class DemoWorker(Thread):
-    def __init__(self, state):
+    def __init__(self, state, *, home=None):
         super().__init__(name="demo-producer", daemon=True)
         self.state = state
+        self.home = home
         self._stopping = Event()
 
     def stop(self):
@@ -27,7 +28,10 @@ class DemoWorker(Thread):
                     ("pir", {"motion": int(phase != 0)}),
                     ("relay", {"on": 0}),
                 ):
-                    self.state.on_sensor_event({"type": kind, "ts": tick * 1000, **fields})
+                    event = {"type": kind, "ts": tick * 1000, **fields}
+                    self.state.on_sensor_event(event)
+                    if self.home:
+                        self.home.consume(event, 0)
                 self.state.publish_vision(VisionResult(
                     source="Synthetic demo",
                     hand_signals=(HandSignal("Open palm", 0.94),) if phase == 1 else (),
@@ -35,6 +39,8 @@ class DemoWorker(Thread):
                     people_count=(0, 1, 2, 1)[phase],
                 ))
                 tick += 1
+                if self.home:
+                    self.home.tick()
                 self._stopping.wait(1)
         finally:
             self.state.set_connected(False)

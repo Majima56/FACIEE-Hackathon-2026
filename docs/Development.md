@@ -165,3 +165,66 @@ Preparation, build-only command, schema, script behavior/side effects and explic
 legacy USB fallback are documented in `Arduino to Rasp/PROTOCOL.md`. The new
 firmware needs target AVR compilation/SRAM review, user upload, wiring checks and
 combined sensor/ESP validation. Neither the installed service nor kiosk is changed.
+
+## Management demo configuration — 2026-12-10
+
+Use the existing managed interpreter; no new pip dependencies are introduced.
+SQLite3 is standard-library functionality but still needs a target import check
+with the prepared interpreter. The UI remains manually run, with no new systemd
+units. For private admin initialization and operation from the demo root:
+
+```fish
+py-ml main.py --init-management ~/.config/faciee-demo/management.json
+py-ml main.py --iot-device esp8266-01 --management-config ~/.config/faciee-demo/management.json
+```
+
+The first command prompts for a password and exits after creating private local
+configuration; it does not overwrite existing files or start hardware. The second
+opens the usual web listener, loads private SQLite configuration/registry and
+allows the same background IoT worker to check/configure compatible firmware.
+Only the operator's actual target initialization will create these private files;
+the agent's tests use temporary workstation fixtures, never real credentials.
+
+Use username `admin` at `/manage`. Plain remote HTTP administration is denied;
+use a workstation SSH tunnel to the loopback server or a later HTTPS deployment.
+No new TLS/publication/service configuration is chosen. See Interfata/README.md
+for exact commands, file paths/modes, persistence/recovery, sensor-calibration
+limits, 60-second scan enrollment and device-reset behavior. All sensor/parameter
+and Dillo behavior remains to be verified with new firmware on actual hardware.
+
+## Integrated workflow and source layout — 2026-12-10
+
+The user's source reorganization puts Arduino application/adapters under
+SmartHome/Arduino to Rasp and transport/diagnostic files under SmartHome/IoTNode.
+core/paths.py centralizes those paths; main.py now delegates construction to
+core/runtime.py. Runtime construction does not start producers. Existing CLI and
+managed interpreter usage remain valid. Complete source checkouts can prepare the
+authenticated firmware-source package; demo-only copies without sources return an
+explicit unavailable response, without reading/generated pairing secrets.
+
+The application now exposes shared Overview/System/Device/Sensors/RFID workspaces.
+Saved sampling intent is restored once after a compatible INFO on reconnect,
+following the user's explicit choice. This changes neither installed services nor
+relay policy. Use the complete local tests for the actual composed HTTP/IPC flow;
+unit/import/browser checks are not target deployment evidence.
+
+## Household runtime development — 2026-12-10
+
+The old sensors processed script delegates to main.py with wireless acquisition
+by default. It shares the same flags and lifecycle; see its README for former
+CLI aliases and removed standalone behavior. Do not start two application
+instances against one private registry. The normal worker evaluates pure
+observations and policies and records blocked physical requests; no extra worker
+or hardware reader is needed. Resident console setup is enrollment, PIN setup,
+then a separate ordinary scan and browser card-ID/PIN sign-in. No PIN reaches
+the wireless transport. Back up the private JSON/SQLite pair while stopped;
+the DB now also includes PIN hashes and logical alarm/gas-latch state.
+
+Existing local Arduino CLI 1.6.0 and AVR core 1.8.8 compiled the canonical source
+package for Mega 2560 with DHT 1.4.7, Adafruit Unified Sensor 1.1.15 and MFRC522
+1.4.12. All staging/build/cache/output used /tmp and dummy Secrets.h; installed
+tools/libraries were read only. No download, installation, board enumeration or
+upload occurred. Final build uses 21,126 bytes flash and 5,422 bytes global RAM,
+leaving 2,770 bytes for stack/heap; runtime stack/peripherals remain unmeasured.
+Native compile is distinct from the host C++ peripheral simulation and from a
+physical deployment. See Progress.md for exact evidence and target gates.

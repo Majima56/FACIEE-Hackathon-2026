@@ -118,3 +118,32 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 }
 @media (max-width: 370px) { .sensor-grid { grid-template-columns: 1fr; } .card-detail { min-height: auto; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* Shared application workspace; local browser uses basic.css instead. */
+.app-panel { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 22px; }
+.app-panel h2 { margin: 0 0 14px; }
+.app-panel h3 { margin: 22px 0 10px; }
+.app-panel p { margin: 12px 0; }
+.app-panel table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 14px; }
+.app-panel th, .app-panel td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.app-panel th { font-weight: 600; }
+.app-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper); padding: 16px; border-radius: 8px; }
+.action-outcomes { list-style: none; padding: 0; }
+.action-outcomes li { border-top: 1px solid var(--border); padding: 16px 0; }
+.action-outcomes p { font-size: 14px; color: var(--muted); }
+.button-link, .management-forms input[type=submit] { display: inline-block; border: 1px solid #b9cdce; border-radius: 8px; background: white; padding: 10px 18px; min-height: 44px; color: var(--ink); text-decoration: none; font-weight: 600; cursor: pointer; }
+.management-forms input, .management-forms select { font: inherit; max-width: 100%; }
+.management-forms input:not([type=hidden]):not([type=checkbox]):not([type=submit]), .management-forms select { border: 1px solid #b9cdce; padding: 10px 12px; border-radius: 6px; background: white; color: var(--ink); }
+.management-forms label { display: inline-block; min-width: 245px; margin: 6px 12px 6px 0; }
+.management-forms input[type=submit] { background: var(--teal); color: white; }
+.management-forms input:disabled { opacity: .5; cursor: default; }
+.success { background: #e5f4ed; color: #226144; border-color: #9acfb8; }
+.snapshot-note { font-size: 12px; color: var(--muted); margin-top: 24px; }
+#link-status[data-status=current] { color: #166a50; }
+@media (max-width: 640px) {
+  .sidebar { flex-direction: column; align-items: stretch; gap: 12px; }
+  .sidebar nav { display: flex; flex-wrap: wrap; }
+  .sidebar nav .nav-link { display: block; padding: 8px 10px; }
+  .management-forms label { display: block; min-width: 0; }
+  .app-panel { padding: 18px; }
+  .app-panel th, .app-panel td { padding: 8px; overflow-wrap: anywhere; }
+}

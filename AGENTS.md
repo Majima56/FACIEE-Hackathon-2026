@@ -111,3 +111,66 @@ dashboard still has no write routes/automation. The previous handoff's PIR D24
 conflicts with actual source D2, which was preserved pending physical confirmation.
 See `Arduino to Rasp/PROTOCOL.md` and `docs/Progress.md`. No kiosk/service/model or
 target system changes are part of this source adaptation.
+
+## Requested management handoff (2026-12-10)
+
+User now explicitly requests setup/checks/reference corrections/sensor parameters
+and RFID enrollment/deletion/role management, selecting Administrator and Resident
+only. This authorizes scoped private persistence for the registry/corrections;
+it does not authorize telemetry history, firmware flashing, relay automation or
+OS/service changes. Opt-in `/manage` uses the same Flask app and ordinary forms,
+private config/password hash/HMAC secret and owner-only SQLite. UID alone never
+authenticates the web administrator. Management requires HTTPS or localhost/SSH
+forwarding, HTTP Basic and CSRF. Do not copy real private files into the repo.
+
+The existing IoT worker can enqueue INFO/PARAMS with matching device confirmations;
+sensor firmware is now iot-2 in source. It auto-checks after fresh telemetry but
+never flashes or replays actuator/configuration commands. Sampling intervals are
+Arduino RAM-only; card records/Pi corrections persist. Raw readings stay intact.
+No target upload or physical management test has occurred. Older read-only/no-
+persistence statements describe dashboard/default mode; this is a user-requested
+opt-in extension, not a final deployment redesign. See Interfata/README.md and the
+latest docs/Progress.md for initialization, limits and local evidence.
+
+## Integrated application follow-up (2026-12-10)
+
+User criticized the disconnected demos and explicitly chose to restore saved
+sampling settings automatically after a fresh compatible firmware check. This
+supersedes the previous manual-reapply policy for sampling only. Persist only
+ID/value-confirmed user intent; restore at most once per connection/boot after
+INFO, never immediately retry uncertain delivery, and never restore relay states
+or actuator commands. Desired and observed state remain distinct.
+
+The user concurrently moved Arduino sources under SmartHome/Arduino to Rasp and
+the unchanged transport/diagnostic sketch to SmartHome/IoTNode. Respect this layout;
+core/paths.py is the source-path authority. Do not recreate the deleted old trees
+or touch real Secrets.h. core/runtime.py composes the one application and workers;
+base.html shares navigation across Overview/System/Device/Sensors/RFID. Typed
+readiness and public RAM metadata do not expose card identities. The authenticated
+source-package aid omits all provisioning files and does not compile/flash devices.
+Full local HTTP/IPC workflow tests use simulated MQTT/device behavior. Actual AVR
+build, paired hardware, Dillo authentication/forms and Pi load remain unverified;
+never describe passing software simulations as a completed physical IoT system.
+
+## Household and resident access follow-up (2026-12-10)
+
+User selected card plus a resident PIN. Roles remain Administrator and Resident.
+The shared console uses ordinary fresh registered scans, excluding enrollment
+scans, plus a hashed 6–12 digit PIN. Device/registry management still requires its
+separate administrator password. No PIN or real pairing key is sent to Arduino.
+
+User requested wireless integration of sensors processed and separation of
+observations/decisions/actions. Its script now delegates to main.py; sensors/ is
+pure derived observations, policies/ returns intents, actions/ records outcomes,
+and core/home.py runs on the existing acquisition worker. No separate reader or
+automatic relay execution. Nested sample_ts prevents repeated cached snapshots
+from fabricating consecutive gas samples. Private policy state persists logical
+alarm mode/gas latch without actuator replay. Door/siren hardware mapping is still
+unknown; physical access/cutoff/ventilation remains blocked, intrusion outcomes
+do not prove a siren sounded, and no outbound notification channel is configured.
+
+Actual workstation AVR compile now passes with existing tools/libraries and
+dummy build-only credentials: 21,126 bytes flash, 5,422 bytes global SRAM. This
+supersedes the earlier missing-toolchain note; stack/peripheral/paired target
+operation and Dillo/Pi resource checks remain unverified. No board interrogation,
+upload, service/kiosk/firewall or prepared AI package/model changes were performed.

@@ -1,17 +1,13 @@
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
-<html lang="en">
-<head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hearth · Home readings</title>
-  <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='basic.css') }}">
-</head>
-<body>
+{% extends 'base.html' %}
+{% block title %}Home readings{% endblock %}
+{% block content %}
   <h1>Hearth · Home readings</h1>
   {% if dashboard.demo %}<p class="notice"><strong>DEMO: all readings are simulated. No hardware connected.</strong></p>{% endif %}
   <form action="/" method="get"><p><input type="hidden" name="view" value="basic"><input type="submit" value="Refresh readings"></p></form>
   <p><strong>{{ dashboard.sensor_source }}:</strong> {{ dashboard.link_label }} &nbsp; <strong>AI:</strong> {{ dashboard.vision_label }}</p>
+  {% if dashboard.link_message %}<p class="notice">{{ dashboard.link_message }}</p>{% endif %}
   <p>This page is a snapshot. Use Refresh readings to update it.</p>
+<section class="app-panel readiness" data-system-readiness data-stage="{{ system.stage }}"><h2 data-readiness-title>{{ system.title }}</h2><p data-readiness-detail>{{ system.detail }}</p><p><a href="{{ nav_url('system') }}">System status and setup</a></p></section>
   <h2>Sensor readings</h2>
   <table summary="Sensor readings, units, validity and time since last received">
     <tr><th scope="col">Sensor</th><th scope="col">Reading</th><th scope="col">Status / age</th></tr>
@@ -20,6 +16,7 @@
     {% endfor %}
   </table>
   <p>Gas is raw ADC (0–1023), not ppm. PIR and relay are last reported states. Relay is read only. RFID identifiers are hidden.</p>
+  {% if dashboard.derived_cards %}<h2>Derived observations</h2><table summary="Derived software sensor observations"><tr><th>Observation</th><th>Value</th><th>Status</th></tr>{% for item in dashboard.derived_cards %}<tr><th>{{ item.title }}</th><td>{{ item.value }}<br>{{ item.detail }}</td><td>{{ item.status_label }}<br>{{ item.age }}</td></tr>{% endfor %}</table>{% endif %}
   <h2>AI observations</h2>
   <table summary="Latest hand signals, possible fall indication and people count">
     <tr><th scope="col">Feature</th><th scope="col">Reading</th><th scope="col">Status / age</th></tr>
@@ -29,6 +26,4 @@
   </table>
   <p>Source: {{ dashboard.vision_source }}. Fall indications are experimental; verify in person. Missing or stale data does not mean a person is safe.</p>
   <p>Page snapshot (UTC): {{ dashboard.generated_at }}</p>
-  <p><a href="/?view=modern">Modern browser view</a></p>
-</body>
-</html>
+{% endblock %}

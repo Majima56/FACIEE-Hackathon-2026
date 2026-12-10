@@ -26,7 +26,7 @@ def _card(key, title, value, unit, status, detail, age):
             "detail": detail, "age": _age(age)}
 
 
-def dashboard_view(snapshot):
+def dashboard_view(snapshot, *, corrected=True):
     specs = (
         ("temperature", "Temperature", "°C", "DHT11 · ambient temperature"),
         ("humidity", "Humidity", "%", "DHT11 · relative humidity"),
@@ -39,6 +39,12 @@ def dashboard_view(snapshot):
     for key, title, unit, detail in specs:
         reading = snapshot["sensors"][key]
         value = reading["value"]
+        if corrected and key in ('temperature', 'humidity') and reading.get('correction'):
+            value = reading['corrected_value']
+            detail += f" · Pi correction {reading['correction']:+g}"
+        if key == 'gas_raw' and value is not None and snapshot.get('calibration', {}).get('gas_reference') is not None:
+            reference = snapshot['calibration']['gas_reference']
+            detail += f' · reference {reference} ADC · difference {value - reference:+d}'
         if value is None:
             text = "—"
         elif key == "temperature":
@@ -80,12 +86,35 @@ def dashboard_view(snapshot):
             card['status_label'] = 'Processing error'
         vision_cards.append(card)
 
+    derived_cards = []
+    software = snapshot.get('software_sensors')
+    if software:
+        gas = software['gas']
+        known = gas['fresh'] and gas['sample_timing_known']
+        value = ('Alert latched' if gas['latched'] else 'Threshold pattern' if gas['high_pattern'] else
+                 'No high pattern' if known else 'Unknown')
+        status = 'error' if gas['latched'] else 'current' if known else 'unavailable'
+        item = _card('gas_pattern', 'Gas ADC pattern', value, '', status,
+                     f"Experimental {gas['required_samples']}-sample rule · high {gas['high_threshold']} / reset {gas['low_threshold']} ADC · no calibrated safety claim", None)
+        item['age'] = 'Distinct sample timestamps required' if not gas['sample_timing_known'] else f"High streak: {gas['high_streak']}"
+        item['attention'] = gas['latched']
+        derived_cards.append(item)
+        motion = software['motion_context']
+        value = ('Unknown' if not motion['fresh'] else 'Motion + recent card' if motion['motion_with_card_activity'] else
+                 'Motion' if motion['present'] else 'No motion')
+        item = _card('motion_context', 'Motion context', value, '', 'current' if motion['fresh'] else 'unavailable',
+                     'PIR and recent card activity · coincidence is not identity or access authorization', None)
+        item['age'] = 'Recent input required'
+        derived_cards.append(item)
+
     return {"demo": snapshot["demo"], "generated_at": snapshot["generated_at"],
             "sensor_source": ('Simulated sensors' if snapshot['demo'] else
                               'Wireless Arduino · IoT' if snapshot['sensor_source'] == 'iot' else
+                              'Sensor acquisition disabled' if snapshot['sensor_source'] == 'disabled' else
                               'Arduino · USB serial'),
             "link_status": snapshot["link"]["status"],
             "link_label": STATUS[snapshot["link"]["status"]],
+            "link_message": snapshot['link'].get('message'),
             "vision_label": 'Processing error' if vision['status'] == 'error' else STATUS[vision["status"]],
             "vision_source": vision["source"] or "No camera worker connected",
-            "sensor_cards": sensor_cards, "vision_cards": vision_cards}
+            "sensor_cards": sensor_cards, "vision_cards": vision_cards, 'derived_cards': derived_cards}

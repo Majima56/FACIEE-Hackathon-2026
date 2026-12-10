@@ -1,0 +1,32 @@
+{% if basic %}<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">{% else %}<!doctype html>{% endif %}
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Smart home{% endblock %} · Hearth</title>
+  <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='basic.css' if basic else 'dashboard.css') }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  {% if basic %}
+  <p class="app-brand"><strong>Hearth · Smart home</strong></p>
+  <p class="app-nav">
+    {% for item in navigation %}<a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>{{ item.label }}</a>{% if not loop.last %} | {% endif %}{% endfor %}
+  </p>
+  {% else %}
+  <aside class="sidebar">
+    <a class="brand" href="{{ nav_url('index') }}" aria-label="Hearth home"><span class="brand-symbol" aria-hidden="true">⌂</span>hearth<span class="brand-dot">.</span></a>
+    <p class="brand-caption">Your home, connected.</p>
+    <nav aria-label="Main navigation">
+      {% for item in navigation %}<a class="nav-link{{ ' active' if item.active else '' }}" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
+    </nav>
+    <div class="sidebar-footer"><strong>Shared system state.</strong><p>Readings, setup and administration in one application.</p><a href="{{ view_switch_url }}">Basic browser view</a></div>
+  </aside>
+  {% endif %}
+  <main id="content">
+    {% block content %}{% endblock %}
+    <footer class="page-footer"><span>Hearth · Smart home</span><a href="{{ view_switch_url }}">{{ 'Modern browser view' if basic else 'Basic browser view' }}</a></footer>
+  </main>
+</body>
+</html>

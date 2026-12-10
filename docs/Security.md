@@ -137,3 +137,83 @@ failures can still mean uncertain execution; suppression is not durable and no
 command-expiry policy exists. Network failure leaves the existing desired relay
 state; startup off is not a certified safe state. No automation, persistence,
 key changes, service configuration or real hardware operation was performed.
+
+## Optional administration boundary — 2026-12-10
+
+The user now requests management, including RFID role changes, with Administrator
+and Resident roles. An explicit private config enables `/manage`; without it all
+management requests return setup/unavailable, not write access. Browser HTTP Basic
+checks a PBKDF2-SHA256 password hash; writes require a secret-derived CSRF token and
+same-origin Origin when present. Ten failed logins per minute throttle attempts;
+request bodies are bounded. Basic credentials must travel over actual HTTPS or
+loopback/SSH forwarding. Forwarding headers are not accepted as proof of HTTPS.
+The password file contains no IoT pairing keys and is never placed in argv.
+
+No RFID UID can log into management. A validated live UID is HMACed before private
+SQLite storage, and enrollment is explicitly armed for 60 seconds. Backfill/old
+scans are rejected by receipt age/cutoff; reconnect/boot/gaps cancel the window.
+Role/label lookup is available only on the protected management page; public state
+still contains only scan presence. This does not make cloneable cards secure
+identity credentials. Card names/roles are personal configuration: keep private
+DB/config backups together and out of the repo/public directory. Changing the
+application HMAC secret without a matching DB migration breaks card recognition.
+
+SQLite stores only registry/correction data; no sensor history or pending commands
+is persisted. Files are owner-only; the parent must be private. SQL binds and
+Jinja escaping handle untrusted fields. `INFO` and validated parameter jobs are
+bounded, run by the background worker and require matching application replies.
+Unknown delivery/timeouts never trigger a retry or actuator action. No HTTP route
+flashes firmware, runs shell commands or changes service, firewall, kiosk or OS
+configuration. The public dashboard is still unauthenticated as before; broader
+application authorization/HTTPS deployment and physical RFID threats remain open.
+Password-check cost, actual Dillo authentication and Pi load need target validation.
+
+## Cohesion follow-up — 2026-12-10
+
+The user explicitly authorized restoring saved sampling intervals. Saved intent
+is updated only on an ID/value-matched device confirmation, never on a broker ACK.
+After a new compatible INFO handshake, one idempotent restoration may occur;
+unknown delivery is not retried in that connection, and manual checks cannot loop
+restoration. This does not restore relay state or replay actuator operations.
+
+Shared public readiness uses RAM-only metadata and does not expose registry
+labels, fingerprints or job IDs. Readiness distinguishes diagnostic traffic and
+transport availability from fresh measurements. The firmware-source download is
+admin protected, uses a fixed three-file allowlist and omits Secrets.h entirely;
+its hashes identify source and make no signing or firmware-authenticity claim.
+The app still neither flashes hardware nor reads matching IoT keys.
+
+## Card plus PIN and policy boundaries — 2026-12-10
+
+The user explicitly selected card plus resident PIN. This supersedes the earlier
+no-resident-login statement; a UID alone still cannot log in. Only an ordinary
+registered live scan with receipt age at most two seconds opens a 60-second
+sign-in window. Enrollment-tagged scans cannot authenticate. PINs are 6–12 ASCII
+digits, salted PBKDF2-SHA256/600000 hashes in the owner-only database, never sent
+wirelessly or placed in URLs/CLI/logs. Administrator-set PIN and own-PIN-change
+forms use POST/CSRF. Protected console access has the same HTTPS-or-localhost
+guard as administration; remote forwarding headers are not trusted.
+
+Resident Basic credentials are checked against bounded 15-minute RAM sessions,
+at most 64, keyed by an application-secret HMAC of credentials/client context.
+Ten failed authentication attempts per minute throttle PIN guesses globally.
+Credential hashes/roles are re-read so deletion/PIN changes revoke and role edits
+apply immediately. Logout clears session/recent scan evidence; browser Basic
+credentials may remain cached. Card scans are still clonable and a PIN can be
+observed; the pairing protocol does not fix those reader limitations. Pi hashing
+cost and Dillo prompts still need target checks.
+
+Resident cards may request logical alarm arm/disarm and door access; physical
+access remains blocked. Administrator cards additionally may request software
+gas reset with fresh-low input. Card roles never replace the separate management
+password. HTTP role fields cannot confer privileges. Raw UIDs/PINs/card names and
+alarm mode are excluded from public cached API. Public sensor readings remain
+unauthenticated under the existing unresolved publication/access policy.
+
+Pure observations cannot authorize access; policy intents cannot reach hardware.
+The current dispatcher has no socket/serial/relay/webhook execution path. The old
+processor's hard-coded UID, implicit toggles, raw-UID logs and relay writes were
+removed. Logical alarm/gas latch persist privately without actuator replay;
+requests/outcomes are bounded RAM-only and are not an audit log. Neither stale
+motion nor missing gas evidence clears a latched policy. Real locks, sirens,
+notification channels and physical tamper/fail-state validation remain open.

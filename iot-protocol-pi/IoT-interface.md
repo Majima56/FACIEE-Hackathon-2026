@@ -3,6 +3,11 @@
 **Project:** Hackathon 2026 · **Audience:** web backend, automation, ML and Arduino developers  
 **Scope:** the deployed IoT controller service and its Arduino transport library. This document describes the existing implementation, not a proposed replacement.
 
+Source relocation, 2026-12-10: Arduino transport/diagnostic source now lives at
+`SmartHome/IoTNode/` from the repository root; the sensor application is at
+`SmartHome/Arduino to Rasp/`. Historical Arduino bootstrap paths below predate
+that user reorganization. The installed Unix API and service paths are unchanged.
+
 ## 1. Architecture and responsibilities
 
 ```text

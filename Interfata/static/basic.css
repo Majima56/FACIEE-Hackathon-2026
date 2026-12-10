@@ -8,4 +8,12 @@ table { width: 100%; border-collapse: collapse; }
 th, td { border: 1px solid #aebfc2; padding: 8px; text-align: left; vertical-align: middle; }
 th { background: #eaf3f1; }
 input { font-size: 20px; padding: 12px 24px; color: #ffffff; background: #145d53; }
+select { font-size: 20px; padding: 8px; }
 .notice, .attention td { background: #fff0cf; color: #623700; padding: 10px; }
+.app-panel { border: 1px solid #aebfc2; margin: 12px 0; padding: 12px; }
+.app-nav a { padding: 6px; }
+.app-nav .active { font-weight: bold; }
+.skip-link { display: block; margin-bottom: 6px; }
+pre { white-space: pre-wrap; }
+.management-forms label { display: block; margin: 6px 0; }
+.success { background: #e5f4ed; color: #226144; }

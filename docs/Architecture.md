@@ -200,3 +200,121 @@ firmware. Pin settings are preserved, including PIR D2; the old handoff's D24
 claim conflicts and still needs physical confirmation. New application firmware
 is not uploaded or hardware-verified. Final deployment/authentication choices,
 existing service credentials, kiosk and model assets remain unchanged.
+
+### Confirmed diagnostic-only traffic and status messages — 2026-12-10
+
+The user's Pi snapshot confirms the currently observed device traffic is only
+`{"demo":true}`. The transport is connected, but this contains no sensor data.
+The sensor application source has not been confirmed uploaded to the Arduino.
+`core.iot.IoTSensors.message` now supplies a static, sanitized rejection/waiting
+explanation. `IoTWorker` copies it to cached `StateStore` link metadata;
+`link.message` is shared by both views/API and cleared by valid telemetry.
+No rejected payload, identifier or credential is copied into these explanations.
+This improves diagnosis; it does not deploy firmware or make test messages into
+real sensor readings. A build/upload using the existing local provisioning
+header remains necessary to switch from connection tests to sensor acquisition.
+
+## Opt-in system management — 2026-12-10
+
+At the user's request, the same Flask app now has a password-protected `/manage`
+page using ordinary HTML forms for both browser types. Dashboard/API reads remain
+public and read-only; management is disabled without an explicit private config.
+`core.management.Management` owns private SQLite card/reference data, a bounded
+single pending command, a 60-second enrollment window and device confirmations.
+HTTP handlers validate/authorize/queue; only the existing `IoTWorker` calls the
+local IoT API. No new process or service is added. No management path flashes
+firmware or switches actuators.
+
+After fresh gas telemetry with management enabled, the worker automatically queues
+one `INFO` per session/boot. A user can also request a check. `iot-2` supports
+atomically applied `PARAMS dht_ms gas_ms telemetry_ms`; matching IDs and echoed
+intervals confirm changes and adjust display freshness limits. Broker ACK alone
+never commits an observed device change. Timeouts/unknown delivery are not retried.
+Runtime intervals reset with the Arduino; the app rediscovers rather than blindly
+replaying configuration. Board boots and gateway discontinuities invalidate jobs,
+firmware confirmations and active enrollments.
+
+The user selected Administrator and Resident RFID roles only. Enrollment requires
+new live scans after explicit arming, with validated UIDs HMACed before storage.
+Registry labels/roles can be edited/deleted; UID alone never authenticates the web
+administrator or operates physical access. Private SQLite stores card HMAC/label/
+role and Pi corrections; no telemetry history, events, command queues or physical
+calibration claims are persisted. This is a scoped, user-requested exception to
+the older no-persistence scaffold. Raw readings remain unchanged; temperature/
+humidity corrections are separate, and gas reference differences remain ADC units.
+
+Authentication for this demo uses a private administrator password hash, browser
+HTTP Basic and anti-CSRF form tokens. Unencrypted remote management is refused;
+use localhost/SSH forwarding or an eventual actual HTTPS deployment. No proxy
+headers are trusted. These implementation choices do not establish the final
+product authentication, firmware update or publication architecture. Actual Pi
+load, native SQLite availability, firmware build/upload and Dillo authentication/
+forms remain target checks. Initialization and recovery are in Interfata/README.md.
+
+## Application cohesion and saved-state reconciliation — 2026-12-10
+
+Following the user's critique of disconnected demos, startup now goes through
+`core.runtime.build_runtime`: one state store, one optional manager, one sensor
+producer and optional shared vision worker, all owned by the existing listener
+lifecycle. `core.paths` centralizes source locations after the user moved Arduino
+source directories under `SmartHome/`. No alternate MQTT controller or service
+layout was introduced.
+
+A shared presentation shell/navigation joins Overview, System readiness, Device,
+Sensors and RFID. Dillo remains basic server-rendered HTML; modern pages use the
+same visual shell as the dashboard. Explicit view selection survives forms and
+redirects. Readiness is typed transport/control data plus actual sensor freshness,
+not text matching or broker connectivity. A new public readiness snapshot contains
+no registry identities and does no database/hardware work during rendering.
+
+The user explicitly selected automatic restoration of saved sampling intervals.
+Only confirmed user intent is durable; the Arduino's current observed intervals
+remain separate. Following a new compatible INFO response, a differing saved
+configuration is restored once per connection/boot. Uncertain delivery does not
+cause an immediate retry; speculative changes and actuator states never become
+saved intent. This supersedes the earlier manual-reapply sampling policy only.
+Command state is structured and confirmations are invalidated at session changes.
+
+An authenticated source download prepares canonical Arduino IDE files without
+provisioning headers, compiled images or secrets; source hashes are provenance,
+not signing. The user still performs an explicit checked build/upload. The working
+transport and keys remain outside this lifecycle. The new operator workflow test
+uses the actual application factory, HTTP and Unix API against simulated MQTT;
+physical deployment and Dillo target verification remain unproven.
+
+## Shared software observations, household policies and resident access — 2026-12-10
+
+The existing sensor worker feeds `core/home.py`; no additional acquisition reader,
+thread or process was introduced. `sensors/derived.py` computes observations only:
+distinct high ADC samples and motion/recent-card activity correlation. `policies/`
+contains independent gas-alert and logical alarm/access state machines that return
+`core.contracts.ActionIntent`. `actions/dispatcher.py` records bounded outcomes;
+door/cutoff/ventilation execution is blocked without physical mappings. There is
+no configured siren executor or outbound notification delivery. Observations
+contain no card identity or authorization decision, and pure policy modules do
+not import transport or execution code. The old `sensors processed` script is
+now a thin entrypoint to this same runtime; see its README for superseded behavior.
+
+Nested DHT/gas `sample_ts` preserves acquisition uptime independently of publication
+uptime. The adapter adds rollover-safe sample age to gateway receipt age. A
+repeated snapshot or cached READ does not advance the gas consecutive-sample
+rule. Legacy aggregate payloads without sample timing still display readings,
+but that pattern is unknown. Link/board resets invalidate observations, not the
+gas latch or armed state. Missing motion is unknown, not evidence of no intrusion.
+
+User selected card plus PIN for resident console/alarm changes. Ordinary fresh
+registered scans establish a 60-second sign-in opportunity; correlated enrollment
+scans are excluded. `core/residents.py` checks the salted PIN hash and maintains
+bounded RAM sessions (15 minutes). `/console/account` permits authenticated
+Resident or Administrator cards to arm/disarm the logical alarm, request access
+and change their own PIN. Administrator cards additionally may request a
+software gas-alert reset subject to fresh-low input. Device/registry management
+remains under the separate administrator password. PINs never go to Arduino.
+
+Private SQLite additionally stores PIN hashes, logical alarm mode and gas latch.
+Interrupted arming restores as armed, without replaying outputs. Storage failure
+is shown and repeated failed writes are suppressed until state changes or an
+administrator retries. Requests and 32 action outcomes remain RAM-only. Public
+cached software observations omit alarm mode and registry identities; protected
+Household/Resident views show policy state and outcomes. Firmware upload, actual
+lock/siren mappings and target-native validation are still separate gates.

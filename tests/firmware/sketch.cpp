@@ -1,7 +1,7 @@
 #include <cassert>
 #include <iostream>
 // Secrets.h is supplied as an empty temporary include by test_firmware.py.
-#include "../../Arduino to Rasp/arduinocode.ino"
+#include HOME_SENSOR_SKETCH
 uint32_t fakeMillis = 0;
 int writes = 0, relayLevel = -1, pinModeCalls = 0;
 FakeSerial Serial, Serial1;
@@ -34,6 +34,7 @@ int main() {
   fakeMillis = 2000; loop(); loop();
   assert(link.payloads[0].find("\"type\":\"boot\"") != std::string::npos);
   assert(link.payloads[1].find("\"type\":\"telemetry\"") != std::string::npos);
+  command("READ GAS", "99999999999999999999999999999999"); loop();
   command("RELAY 1", id1); loop(); loop();
   assert(relayOn && relayLevel == LOW && writes == 2);
   command("RELAY 0", id2); loop(); loop();
@@ -47,10 +48,23 @@ int main() {
   command("READ ALL", "33333333333333333333333333333333"); loop();
   command("PING", "44444444444444444444444444444444"); loop();
   command("INFO", "55555555555555555555555555555555"); loop();
+  uint32_t d, g, t;
+  assert(parseIntervals("PARAMS 2000 250 3000", d, g, t) && d == 2000 && g == 250 && t == 3000);
+  for (const auto& raw : {"PARAMS 0 100 2000", "PARAMS 2000 99 2000", "PARAMS 2000 100 1999",
+      "PARAMS 60001 100 2000", "PARAMS 2000 100 99999999999999", "PARAMS -2000 100 2000",
+      "PARAMS 2000 100 2000 trailing", "PARAMS 2000  100 2000", "PARAMS 2000 100", "PARAMS"})
+    assert(!parseIntervals(raw, d, g, t));
+  command("PARAMS 2000 250 3000", "66666666666666666666666666666666"); loop(); loop();
+  assert(intervalDht == 2000 && intervalGas == 250 && intervalTelemetry == 3000 && writes == 3);
+  command("PARAMS 1 1 1", "77777777777777777777777777777777"); loop();
+  assert(intervalDht == 2000 && intervalGas == 250 && intervalTelemetry == 3000 && writes == 3);
+  command("ENROLL", "88888888888888888888888888888888"); loop();
+  assert(!strcmp(enrollmentId, "88888888888888888888888888888888"));
   rfid.card = true; fakeMillis += 100; loop();
+  assert(!enrollmentId[0]);
   for (int i = 0; i < 10; ++i) loop();
   link.online = false; loop();
-  assert(eventCount == 0 && !commandPending);
+  assert(eventCount == 0 && !commandPending && !enrollmentId[0]);
   link.online = true; ++link.session; loop();
   assert(link.payloads.back().find("\"type\":\"telemetry\"") != std::string::npos);
   dhtError = true;

@@ -1,5 +1,13 @@
 # Hackathon 2026 IoT transport
 
+**Current source layout, 2026-12-10:** the user moved the preserved Arduino
+diagnostic sketch and transport to `../SmartHome/IoTNode/`. The sensor application
+is in `../SmartHome/Arduino to Rasp/`; follow its PROTOCOL.md for a source-only
+preparation using the existing local Secrets.h. The paired service already works;
+do not rerun historical provisioning/bring-up below for this application update.
+Those original bootstrap paths do not reflect the moved source tree. No Pi
+service, pairing keys or ESP firmware changes are needed.
+
 A small implementation of the already verified Arduino MEGA / ESP8266 / Raspberry Pi link. ESP-AT 2.3.0.0, hardware Serial1 at 115200, TLS 1.2 PSK with PSK-AES128-GCM-SHA256 (0x00A8), MQTT 3.1.1 clean sessions, QoS 1, non-retained messages. No Pi configuration changes or new credentials. Arduino upload replaces the temporary serial bridge sketch, not the ESP firmware.
 
 ## Bring-up (CachyOS + DietPi)
