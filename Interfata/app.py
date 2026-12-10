@@ -17,10 +17,15 @@ from Interfata.presentation import dashboard_view
 from Interfata.setup import SetupStore, ValidationError, validate
 
 
-def create_app(state=None, setup_store=None, limiter=None, sessions=None):
+HISTORY_PAGE = 50
+HISTORY_KINDS = ("link", "boot", "dht", "gas", "pir", "relay", "rfid", "vision")
+
+
+def create_app(state=None, setup_store=None, limiter=None, sessions=None, history=None):
     app = Flask(__name__)
     store = state if state is not None else StateStore()
     app.extensions["state_store"] = store
+    app.extensions["history"] = history
     # SetupStore construction touches no disk; I/O happens on requests only.
     app.extensions["setup_store"] = setup_store if setup_store is not None else SetupStore()
     app.extensions["auth_limiter"] = limiter if limiter is not None else FailureLimiter()
@@ -206,6 +211,47 @@ def create_app(state=None, setup_store=None, limiter=None, sessions=None):
         response = redirect("/login")
         response.delete_cookie(COOKIE_NAME, path="/")
         return response
+
+    @app.get("/history")
+    def history_page():
+        history_store = app.extensions["history"]
+        selected_kind = request.args.get("kind", "")
+        if selected_kind not in HISTORY_KINDS:
+            selected_kind = ""
+        try:
+            before = int(request.args.get("before", ""))
+        except ValueError:
+            before = None
+        events, older_than = [], None
+        if history_store is not None:
+            try:
+                events = history_store.recent(HISTORY_PAGE + 1, kind=selected_kind or None,
+                                              before=before)
+            except ValueError:
+                events = history_store.recent(HISTORY_PAGE, kind=selected_kind or None)
+            if len(events) > HISTORY_PAGE:
+                events = events[:HISTORY_PAGE]
+                older_than = events[-1]["id"]
+        for event in events:
+            parts = [event.get("key"), event.get("value")]
+            event["label"] = " \u00b7 ".join(p for p in parts if p) or "\u2014"
+        return render_template("history.html", events=events, kinds=HISTORY_KINDS,
+                               selected_kind=selected_kind, older_than=older_than,
+                               disabled=history_store is None)
+
+    @app.get("/api/history")
+    def api_history():
+        history_store = app.extensions["history"]
+        if history_store is None:
+            return jsonify({"error": "event history is disabled"}), 404
+        try:
+            limit = int(request.args.get("limit", 100))
+            before = request.args.get("before", type=int)
+            events = history_store.recent(limit, kind=request.args.get("kind") or None,
+                                          before=before)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify(events=events)
 
     @app.get("/api/state")
     def api_state():
