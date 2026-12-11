@@ -10,7 +10,7 @@ class ModelPathTests(unittest.TestCase):
         with patch('main.Path.home', return_value=Path('/home/dietpi')):
             with patch('os.getcwd', return_value='/tmp/unrelated'):
                 args = parse_args(['--vision'])
-        self.assertEqual(args.models_dir, Path('/home/dietpi/Hackathon/2026/models'))
+        self.assertEqual(args.models_dir, Path('/home/dietpi/Hackathon/Hearth-Berry/models'))
         self.assertEqual(args.gesture_model, args.models_dir / 'hands/gesture_recognizer.task')
         self.assertEqual(args.pose_model, args.models_dir / 'pose/pose_landmarker_lite.task')
 

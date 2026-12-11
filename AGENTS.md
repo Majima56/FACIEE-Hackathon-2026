@@ -86,7 +86,7 @@ the authoritative status after completion goes to `docs/Progress.md`.
   (XNNPACK); no int8 conversion. `face_landmarker.task` already exists on the Pi
   under `~/Hackathon/Hearth-Berry/models/face/` (no download needed). Note: the Pi
   app now lives in `~/Hackathon/Hearth-Berry/` with its own `models/`, while
-  `main.py` still defaults to `~/Hackathon/2026/models` (pass `--models-dir`).
+  `main.py` now defaults to `~/Hackathon/Hearth-Berry/models` (user commit 138af70).
 - Security rule kept: card-only or motion-triggered door opening is allowed only
   for doors marked interior; exterior doors open only from the card+PIN console or
   a caretaker. Outputs are off by default and need explicit configuration.
@@ -105,3 +105,10 @@ the authoritative status after completion goes to `docs/Progress.md`.
 - [done] Docs: PROTOCOL (OUT/PULSE), Security, Design-decisions D50/D51,
   Architecture, Progress, ai/ and Interfata/ READMEs. Goal complete on the
   workstation; nothing tested on the Pi/Arduino; firmware not uploaded.
+
+## Work log: standalone firmware tool and per-OS bundles (2026-12-11)
+
+- [done, Linux run on workstation; Windows/macOS untested] `SmartHome/installer/`,
+  per-OS bundles from the System page, credentials only via `store_credentials.py`
+  (sudo, one identity, 0600) + password re-entry + History record (D52). The web
+  backend still never reads the broker PSK database. 221 tests OK.

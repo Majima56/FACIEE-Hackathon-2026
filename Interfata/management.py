@@ -2,9 +2,9 @@
 import sqlite3
 
 from Interfata.localization import translate
-from flask import abort, Blueprint, redirect, render_template, request, Response, url_for, send_file
+from flask import abort, Blueprint, g, redirect, render_template, request, Response, url_for, send_file
 from actions.outputs import DEFAULT_PINS, FLASH_HALF_PERIOD_MS, LIGHT_ALERT_EVENTS
-from core.firmware import source_package
+from core.firmware import TARGETS, firmware_bundle, source_package
 from policies.care import DETECTORS
 from core.notifications import EVENT_IMPORTANCE, EVENT_TITLES, public_settings
 from sensors.gestures import EMERGENCY_CHOICES, GESTURE_LABELS
@@ -20,6 +20,11 @@ OPERATION_LABELS = {'idle': 'No request pending', 'queued': 'Queued', 'sending':
                     'interrupted': 'Interrupted by disconnect', 'rejected': 'Rejected by device',
                     'mismatch': 'Unexpected reply'}
 OPERATION_LABELS['canceled'] = 'Canceled'
+FIRMWARE_ERRORS = {'password': 'Incorrect caretaker password. Nothing was downloaded.',
+                   'limited': 'Too many failed logins. Retry in one minute.',
+                   'missing': 'No firmware credentials are stored on the Pi yet.',
+                   'invalid': 'The stored firmware credentials are unusable. Store them again on the Pi.',
+                   'os': 'Choose an operating system.'}
 
 
 def register_management(app, state, manager, feed=None):
@@ -304,13 +309,33 @@ def register_management(app, state, manager, feed=None):
             abort(404)
         return Response(frame.jpeg, mimetype='image/jpeg', headers={'Cache-Control': 'no-store, private'})
 
-    @blueprint.get('/manage/firmware/source')
+    @blueprint.route('/manage/firmware/source', methods=['GET', 'POST'])
     def firmware():
+        language = getattr(g, 'language', 'ro')
+        if request.method == 'POST':
+            # With credentials: POST + CSRF + the caretaker password again; recorded in History.
+            target = request.form.get('os')
+            try:
+                if target not in TARGETS:
+                    raise ValueError('os')
+                credentials = manager.firmware_credentials(request.form.get('password', ''), target)
+            except ValueError as exc:
+                code = str(exc) if str(exc) in FIRMWARE_ERRORS else 'invalid'
+                return redirect(url_for('system', view=request.args.get('view'), lang=request.args.get('lang'),
+                                        firmware_error=code), code=303)
+            name = f'hearth-berry-arduino-{target}-with-credentials.zip'
+        else:
+            target, credentials = request.args.get('os'), None
+            if target is not None and target not in TARGETS:
+                abort(404)
+            name = f'hearth-berry-arduino-{target}.zip' if target else 'hearth-berry-arduino-source.zip'
         try:
-            package = source_package()
+            package = (firmware_bundle(target, credentials=credentials, language=language) if target
+                       else source_package())
         except (OSError, ValueError):
-            return Response('Canonical firmware sources are not installed with this application. Use the complete project checkout.', status=503)
-        return send_file(package, mimetype='application/zip', as_attachment=True,
-                         download_name='hearth-berry-arduino-source.zip', max_age=0)
+            return Response(translate('Canonical firmware sources are not installed with this application. Use the complete project checkout.'), status=503)
+        response = send_file(package, mimetype='application/zip', as_attachment=True, download_name=name, max_age=0)
+        response.headers['Cache-Control'] = 'no-store, private'
+        return response
 
     app.register_blueprint(blueprint)

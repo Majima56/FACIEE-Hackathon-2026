@@ -323,3 +323,24 @@ untested.
   or medical functions; notification texts ask for a check in person.
 - Not verified: wiring, voltages, safe state of door strikes/lamp drivers, behaviour
   of the real relay/door hardware, false-alarm rates of the care rules.
+
+## Firmware bundles with credentials — 2026-12-11 (D52, user-chosen exception)
+
+- What is exposed: a bundle with credentials carries the IoT Wi-Fi passphrase and one
+  device's TLS-PSK. With them an attacker can join the IoT network and impersonate the
+  Arduino (fake telemetry, suppressed or false alarms). The broker's full PSK database
+  and the controller key stay root-only; the web backend never reads them.
+- Controls: offered only after an administrator stored that device's provisioning
+  with `store_credentials.py` (sudo, 0600, private directory, same owner as the
+  management configuration); caretaker session over HTTPS or localhost; POST with
+  CSRF; caretaker password re-entered and rate-limited; `Cache-Control: no-store`;
+  History records each release without values; instructions tell the user to delete
+  the folder and archive and to rotate keys if a bundle leaks. Bundles without
+  credentials remain the default links.
+- Residual risks: a stolen caretaker password releases the keys (the re-entry only
+  stops an unattended session); copies on the user's computer are outside the
+  system's control; History is not a tamper-proof audit. Key rotation still has to
+  update the broker, `Secrets.h` on the board and the stored file together.
+- The tool downloads arduino-cli over HTTPS and checks a pinned SHA-256. Cores and
+  libraries come from the official Arduino indexes, pinned by version but checked
+  only by arduino-cli's own index verification.

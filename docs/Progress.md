@@ -880,7 +880,28 @@ the band and the reported frequency were corrected.
 Not verified: firmware upload and any pin behaviour on the Mega; relay/door/lamp
 wiring and safe states; MediaPipe face landmarker and CPU load on the Pi; thresholds
 of every care rule with real people; Dillo rendering of the two new pages. The Pi
-copy lives in `~/Hackathon/Hearth-Berry/` with its models in `models/` there, while
-`main.py` defaults to `~/Hackathon/2026/models`: start with `--models-dir`
-pointing to the Hearth-Berry models directory. To use outputs, upload the new
+copy lives in `~/Hackathon/Hearth-Berry/` with its models in `models/` there;
+`main.py` defaults to that directory since the user's commit 138af70. To use outputs, upload the new
 firmware, run a device check (INFO), then add the module's outputs on the page.
+
+## Standalone firmware tool and per-OS bundles — 2026-12-11
+
+User request: a standalone compile/upload utility with credentials for Windows,
+Linux and macOS, download options per OS on the System page, beginner-to-intermediate
+instructions. The user chose "credentials included, with protections" (D52).
+
+Implemented: `SmartHome/installer/` (scripts, launchers, messages, instructions,
+`store_credentials.py`), `core/firmware.firmware_bundle()` and credential helpers,
+`Management.firmware_credentials*`, route `/manage/firmware/source` (GET `?os=` without
+credentials, POST with password for credentials), System page section, History kind
+`security`, Romanian strings. The stale `tests/test_paths.py` expectation was updated
+to the user's new default models directory (commit 138af70).
+
+Verification: 221 tests passed (new `tests/test_firmware_bundle.py`). The Linux
+bundle ran natively on the workstation: arduino-cli 1.6.0 downloaded and its SHA-256
+matched, `arduino:avr` 1.8.8 and the libraries installed into the bundle (449 MB),
+compile OK with fake keys; without a board the "no serial port" message appeared;
+the port menu, default suggestion, confirmation and upload arguments were checked
+with a stub arduino-cli. Not verified: a real upload, the Windows script (no
+PowerShell here), macOS (Gatekeeper, bash 3.2), `store_credentials.py` as root on
+the Pi, and the downloads in a real browser.

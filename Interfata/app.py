@@ -10,17 +10,19 @@ from flask import Flask, g, jsonify, redirect, render_template, request, Respons
 from Interfata.access import access_connection_allowed, local_connection, validate_form
 from Interfata.auth import COOKIE_NAME, SessionStore, authenticate, client_key, resolve_identity
 
-HISTORY_KINDS = ('dht', 'gas', 'pir', 'relay', 'rfid', 'boot', 'link', 'vision', 'policy', 'action', 'notification')
+HISTORY_KINDS = ('dht', 'gas', 'pir', 'relay', 'rfid', 'boot', 'link', 'vision', 'policy', 'action', 'notification',
+                 'security')
 HISTORY_PAGE = 50
 HISTORY_LABELS = {
     'dht': 'Temperature and humidity', 'gas': 'Gas', 'pir': 'Motion', 'relay': 'Relay',
     'rfid': 'RFID', 'boot': 'Startup', 'link': 'Connection', 'vision': 'AI observations',
-    'policy': 'Policy', 'action': 'Action', 'notification': 'Notifications',
+    'policy': 'Policy', 'action': 'Action', 'notification': 'Notifications', 'security': 'Security',
 }
 
 from core.state import StateStore
 from Interfata.presentation import dashboard_view
-from Interfata.management import OPERATION_LABELS, register_management
+from core.firmware import TARGETS as FIRMWARE_TARGETS
+from Interfata.management import FIRMWARE_ERRORS, OPERATION_LABELS, register_management
 from Interfata.system import system_view
 from Interfata.console import register_console
 
@@ -181,7 +183,13 @@ def create_app(state=None, *, management=None, history=None, protect=True, allow
     @app.get('/system')
     def system():
         snapshot, readiness, _ = snapshot_with_system()
-        return render_template('system.html', system=readiness, dashboard=dashboard_view(snapshot))
+        identity = getattr(g, 'identity', None)
+        firmware = {'caretaker': management is not None and identity is not None and identity.scope != 'resident',
+                    'targets': FIRMWARE_TARGETS, 'error': FIRMWARE_ERRORS.get(request.args.get('firmware_error'))}
+        if firmware['caretaker']:
+            firmware.update(credentials=management.firmware_credentials_status(), csrf=management.config.csrf,
+                            config_path=str(management.config.path))
+        return render_template('system.html', system=readiness, dashboard=dashboard_view(snapshot), firmware=firmware)
 
     @app.get("/history")
     def history_page():
@@ -213,6 +221,8 @@ def create_app(state=None, *, management=None, history=None, protect=True, allow
                 key = translate('Arduino measurement packets')
                 labels = {'receiving': 'Receiving live packets', 'stale': 'No recent packets'}
                 value = translate(labels.get(value, value))
+            elif event['kind'] == 'security' and key == 'firmware_credentials':
+                key, value = translate('Firmware bundle with credentials'), translate('Downloaded')
             parts = [key, value]
             event["label"] = " \u00b7 ".join(p for p in parts if p) or "\u2014"
         return render_template("history.html", events=events, kinds=HISTORY_KINDS,

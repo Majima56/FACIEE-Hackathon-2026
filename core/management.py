@@ -23,6 +23,7 @@ import uuid
 from werkzeug.security import check_password_hash, generate_password_hash
 from core.notifications import notification_settings
 from core.residents import ResidentSessions, pin_hash
+from core.firmware import CREDENTIALS_NAME, load_credentials
 from actions.outputs import FLAGS, LIGHT_ALERT_EVENTS, output_entry, output_settings
 from policies.automation import automation_settings
 from policies.care import care_settings
@@ -254,6 +255,39 @@ class Management:
         queued, message = self.outputs.request(output, action, seconds=10 if action == 'flash' else None)
         if not queued:
             raise ValueError(message)
+
+    # Firmware bundles with credentials (D52) ---------------------------------
+    @property
+    def firmware_credentials_path(self):
+        return self.config.path.with_name(CREDENTIALS_NAME)
+
+    def firmware_credentials_status(self):
+        """'missing', 'ready' or 'invalid'; never returns or logs the values."""
+        try:
+            load_credentials(self.firmware_credentials_path)
+        except FileNotFoundError:
+            return 'missing'
+        except (OSError, ValueError):
+            return 'invalid'
+        return 'ready'
+
+    def firmware_credentials(self, password, target):
+        """Re-check the caretaker password, then return the device provisioning.
+
+        Raises ValueError with one of: 'password', 'limited', 'missing', 'invalid'.
+        A successful release is recorded in History (without any value).
+        """
+        result = self.authenticate('admin', password)
+        if result != 'ok':
+            raise ValueError('limited' if result == 'limited' else 'password')
+        try:
+            credentials = load_credentials(self.firmware_credentials_path)
+        except FileNotFoundError:
+            raise ValueError('missing') from None
+        except (OSError, ValueError):
+            raise ValueError('invalid') from None
+        self.state.notify_history(kind='security', key='firmware_credentials', value='downloaded', detail=target)
+        return credentials
 
     def notification_settings(self):
         """Current contact settings, including secrets; never pass to a template."""

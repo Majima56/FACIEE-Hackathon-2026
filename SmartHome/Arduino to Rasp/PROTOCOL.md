@@ -314,3 +314,16 @@ board.** Pin assignments are an allowlist, not knowledge of what is wired.
 - The Pi (`actions/outputs.py`) sends a door opening as `PULSE <pin> <open_ms> 0 1`,
   lights as `OUT`, and alert flashing as `PULSE <pin> 500 500 <n>` (1 Hz). It never
   retries; an unanswered command is reported as timed out or unknown.
+
+## Standalone compile/upload bundles — 2026-12-11
+
+Instead of preparing an Arduino IDE sketch by hand, download a bundle for your
+operating system from Hearth-Berry → System → Firmware setup and follow
+`CITESTE-MA.txt`/`README.txt` inside it. Sources of the tool: `SmartHome/installer/`
+(`install.sh` for Linux/macOS, `install.ps1` for Windows, launchers, `messages.json`,
+README templates, `store_credentials.py` for the Pi). Pinned versions and checksums
+are in `core/firmware.py`. A bundle with credentials needs the one-time step in
+Security.md (D52). Run on the workstation (Linux x86-64, 2026-12-11): download,
+checksum, core/library installation and compile succeeded with fake keys (23,664 B
+flash, 5,668 B globals); the port menu and upload call were checked with a stub
+arduino-cli. No board was connected; Windows and macOS were not run.

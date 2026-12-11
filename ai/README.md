@@ -20,7 +20,7 @@ No models are downloaded at startup. `requirements.txt` remains unchanged.
 The confirmed Pi layout keeps code and models separate:
 
 - Demo: `~/Hackathon/2026/scripts/demo/`
-- Models: `~/Hackathon/2026/models/`
+- Models: `~/Hackathon/Hearth-Berry/models/` (default since 2026-12-11)
 
 Keep the models in place; do not copy them into the demo. From the demo directory:
 
@@ -28,7 +28,7 @@ Keep the models in place; do not copy them into the demo. From the demo director
 py-ml main.py --host 0.0.0.0 --port 5000 --serial-port /dev/ttyACM0 --vision
 ```
 
-The default model directory is `~/Hackathon/2026/models/`, independent of the
+The default model directory is `~/Hackathon/Hearth-Berry/models/`, independent of the
 demo directory and working directory. Files beneath it are
 `hands/gesture_recognizer.task` and `pose/pose_landmarker_lite.task`.
 `--models-dir /another/shared/models` overrides the shared directory;
@@ -139,7 +139,6 @@ re-encoded once per frame only while someone watches. See docs/Security.md.
 - Optional face model: `--face-model`, default
   `<models-dir>/face/face_landmarker.task`; skipped if the file is missing. It runs
   about once a second and only while the stroke rule is on. On the Pi the model is in
-  `~/Hackathon/Hearth-Berry/models/face/`, so pass `--models-dir
-  ~/Hackathon/Hearth-Berry/models` (the default is still `~/Hackathon/2026/models`).
+  `~/Hackathon/Hearth-Berry/models/face/`, the default models directory.
 - The rules live in `policies/care.py`; thresholds are uncalibrated. Not measured
   on the Pi: CPU with the face model and rhythm sampler enabled.

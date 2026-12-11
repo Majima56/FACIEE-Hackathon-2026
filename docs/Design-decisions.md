@@ -223,3 +223,32 @@ D40–D43 below. This is a proposed integration, not newly user-confirmed policy
   but the runtime starts one IoT worker, so outputs on other modules show as not
   connected. Commands are never retried; outcomes show as confirmed only after the
   Arduino replies.
+
+## 2026-12-11 standalone firmware tool and bundles with credentials (user request)
+
+- **D52 — Requested by the user / implemented; the Linux tool was run on the
+  workstation, Windows and macOS are untested:** the System page offers one
+  firmware bundle per operating system (Windows 10/11, Linux, macOS). Each bundle
+  contains the sensor sources, a launcher (`Install-Arduino.bat`, `.sh` or
+  `.command`), a script (`tools/install.ps1` or `tools/install.sh`), beginner
+  instructions (`CITESTE-MA.txt` in Romanian, `README.txt` in English) and
+  `manifest.json`. The script downloads the official arduino-cli 1.6.0 into the
+  bundle folder, compares its SHA-256 with a value written in the script (from the
+  official release checksum file), installs `arduino:avr` 1.8.8 and the pinned
+  libraries (DHT sensor library 1.4.7, Adafruit Unified Sensor 1.1.15, MFRC522
+  1.4.12) only in `.arduino/` there, compiles for `arduino:avr:mega`, lists serial
+  ports (it suggests the Mega when it is recognised) and uploads only after
+  confirmation. Script messages follow the interface language and are ASCII-only so
+  that every console shows them correctly.
+- **Credentials, chosen by the user (protected inclusion):** a bundle can include
+  `SmartHome/Secrets.h`. This is a documented exception to the IoT service rule
+  "never let the web backend or browsers access PSKs", limited as follows. The
+  backend never reads `/etc/mosquitto/iot/psk`. An administrator runs once
+  `sudo python3 SmartHome/installer/store_credentials.py --management-config …`,
+  which copies only one identity's key, plus the Wi-Fi password (typed hidden or
+  read from a given hostapd.conf), into `firmware-credentials.json` next to the
+  management configuration (same owner, 0600, private directory). The download needs
+  a caretaker session, management transport rules (HTTPS or localhost), a POST with
+  CSRF and the caretaker password again (counted by the login rate limit). It is
+  recorded in History as `security / firmware_credentials / downloaded` with the OS,
+  without values. `--remove` withdraws the option.

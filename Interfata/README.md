@@ -602,3 +602,11 @@ so they stay recognisable on camera images. Basic view: text table only.
   caretaker-only; works in the Dillo basic view.
 - Console, Household and Automations texts change when outputs are configured. New
   strings are in `ro.json`; the Romanian UI uses "îngrijitor" for caretaker.
+
+## Firmware bundles on the System page — 2026-12-11
+
+The Firmware setup section offers per-OS bundle links (no credentials), a POST form
+with the caretaker password for a bundle with credentials (only after
+`store_credentials.py` ran on the Pi) and the plain Arduino IDE source archive.
+Route: `/manage/firmware/source` (`?os=windows|linux|macos`). Errors return to the
+System page with `firmware_error=<code>`. Caretaker-only; ordinary forms for Dillo.
