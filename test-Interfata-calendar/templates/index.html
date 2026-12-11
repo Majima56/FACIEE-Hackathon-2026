@@ -1,0 +1,92 @@
+{% macro card(item, vision=false) -%}
+<article class="reading-card {{ 'vision-card' if vision else '' }} {{ 'attention' if item.attention else '' }}" data-card="{{ item.id }}" data-status="{{ item.status }}">
+  <div class="card-heading">
+    <h3>{{ item.title }}</h3>
+    <span class="sensor-mark" aria-hidden="true">{{ {'temperature':'°','humidity':'%','gas_raw':'≈','motion':'◉','relay_on':'⏻','rfid_seen':'▤','hand_signals':'✋','possible_fall':'◇','people_count':'◎'}[item.id] }}</span>
+  </div>
+  <p class="reading"><span data-field="value">{{ item.value }}</span> <span class="unit">{{ item.unit }}</span></p>
+  <p class="card-detail" data-field="detail">{{ item.detail }}</p>
+  <div class="card-footer"><span class="status" data-field="status_label">{{ item.status_label }}</span><span data-field="age">{{ item.age }}</span></div>
+</article>
+{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Home overview · Hearth</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='thermostat.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#overview">Skip to readings</a>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Hearth home"><span class="brand-symbol" aria-hidden="true">⌂</span>hearth<span class="brand-dot">.</span></a>
+    <p class="brand-caption">A little more connected.</p>
+    <nav aria-label="Dashboard navigation">
+      <a class="nav-link active" href="#overview"><span aria-hidden="true">▦</span> Overview</a>
+      <a class="nav-link" href="#calendar"><span aria-hidden="true">▦</span> Calendar & climate</a>
+      <a class="nav-link" href="#sensors"><span aria-hidden="true">◉</span> Sensors</a>
+      <a class="nav-link" href="#vision"><span aria-hidden="true">◎</span> AI observations</a>
+      <a class="nav-link" href="/history"><span aria-hidden="true">◫</span> Event history</a>
+    </nav>
+    <div class="sidebar-footer"><span class="home-outline" aria-hidden="true">⌂</span><strong>One home. One view.</strong><p>A shared view of your environment.</p><a href="/?view=basic">Open basic view</a></div>
+  </aside>
+  <main id="overview">
+    <header class="page-header">
+      <div><p class="eyebrow">YOUR CONNECTED SPACE</p><h1>Home overview<span>.</span></h1><p class="intro">A clear view of your sensors and AI observations.</p></div>
+      <div class="header-actions"><span class="mode-label">{{ 'Demo mode' if dashboard.demo else 'Read-only dashboard' }}</span>{% if operator %}<span class="mode-label">Signed in as {{ operator }}</span><form action="/logout" method="post"><button type="submit">Sign out</button></form>{% endif %}<button type="button" id="refresh">Refresh now</button></div>
+    </header>
+    {% if dashboard.demo %}<div class="notice demo-notice"><strong>Demo mode</strong> All readings and detections are simulated. No hardware is connected.</div>{% endif %}
+    <noscript><div class="notice">Automatic updates need JavaScript. This is a snapshot; <a href="/?view=modern">reload readings</a> or use the <a href="/?view=basic">basic view</a>.</div></noscript>
+    <div id="transport-message" class="notice transport-notice" role="status" aria-live="polite" hidden></div>
+    <section class="connection-strip" aria-label="Data sources">
+      <div><span class="source-icon" aria-hidden="true">◉</span><div><span class="source-title">{{ dashboard.sensor_source }}</span><strong id="link-status" data-status="{{ dashboard.link_status }}">{{ dashboard.link_label }}</strong></div></div>
+      <div><span class="source-icon" aria-hidden="true">◎</span><div><span class="source-title">AI observations</span><strong id="vision-status">{{ dashboard.vision_label }}</strong></div></div>
+      <div class="update-control"><div><label for="auto-update">Automatic updates</label><span id="update-cadence">About every second</span></div><input id="auto-update" type="checkbox" checked></div>
+    </section>
+    <section id="calendar" class="climate-section" aria-labelledby="climate-heading">
+      <div class="section-heading"><div><p class="eyebrow">COMFORT SCHEDULE</p><h2 id="climate-heading">Calendar & simulated thermostat</h2></div><span class="section-note">Actual room temperature comes from your sensor</span></div>
+      <div class="climate-layout">
+        <section class="climate-panel climate-current" aria-label="Current climate status">
+          <p class="eyebrow">RIGHT NOW</p><div class="climate-readings">
+            <div><span class="climate-label">Actual room</span><strong id="actual-temperature">—</strong><small id="actual-temperature-status">Waiting for sensor</small></div>
+            <div><span class="climate-label">Scheduled target</span><strong id="target-temperature">—</strong><small id="target-reason">Loading schedule</small></div>
+          </div>
+          <p class="simulation-note">Simulation only: no heater is installed or controlled. The target is a schedule value; the room sensor remains a real measurement.</p>
+        </section>
+        <section class="climate-panel calendar-panel" aria-label="Calendar schedule">
+          <div class="calendar-toolbar"><button type="button" id="calendar-prev" aria-label="Previous month">‹</button><h3 id="calendar-month" aria-live="polite">Calendar</h3><button type="button" id="calendar-next" aria-label="Next month">›</button></div>
+          <div class="calendar-grid calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div id="calendar-days" class="calendar-grid" role="group" aria-label="Choose a date"></div>
+          <p class="calendar-legend"><span class="legend-dot weekday-dot"></span> Weekday daytime setback <span class="legend-dot winter-dot"></span> Winter uplift <span class="legend-dot override-dot"></span> Custom day</p>
+        </section>
+      </div>
+      <section class="climate-panel schedule-settings" aria-label="Thermostat schedule settings">
+        <div class="schedule-settings-heading"><div><h3>Schedule settings</h3><p>Changes are saved on this device and applied to the simulated target.</p></div><span id="schedule-save-status" role="status">Loading…</span></div>
+        <form id="schedule-form">
+          <label>Comfort target (°C)<input id="comfort-c" type="number" min="5" max="35" step="0.5" required></label>
+          <label>Weekday daytime target (°C)<input id="weekday-day-c" type="number" min="5" max="35" step="0.5" required></label>
+          <label>Winter uplift (°C)<input id="winter-offset-c" type="number" min="0" max="10" step="0.5" required></label>
+          <label>Winter months<select id="winter-months" multiple size="4" aria-label="Select winter months"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select><small>Use Ctrl/Cmd to select more than one.</small></label>
+          <div class="schedule-actions"><button type="submit">Save schedule</button><button type="button" id="clear-override" class="secondary-button">Clear selected day override</button></div>
+        </form>
+        <div class="day-override"><label for="selected-date">Selected day</label><input id="selected-date" type="date"><label for="override-temperature">Custom target (°C)</label><input id="override-temperature" type="number" min="5" max="35" step="0.5" placeholder="Use automatic schedule"><button type="button" id="save-override">Save day</button></div>
+        <p class="schedule-explanation" id="selected-day-summary">Select a date to inspect its scheduled target.</p>
+      </section>
+    </section>
+    <section id="sensors" aria-labelledby="sensor-heading">
+      <div class="section-heading"><div><p class="eyebrow">THE ENVIRONMENT</p><h2 id="sensor-heading">Around your home</h2></div><span class="section-note">6 sensor readings</span></div>
+      <div class="sensor-grid">{% for item in dashboard.sensor_cards %}{{ card(item) }}{% endfor %}</div>
+    </section>
+    <section id="vision" aria-labelledby="vision-heading">
+      <div class="section-heading"><div><p class="eyebrow">A LITTLE MORE AWARENESS</p><h2 id="vision-heading">AI observations</h2></div><span class="section-note" id="vision-source">{{ dashboard.vision_source }}</span></div>
+      <div class="vision-grid">{% for item in dashboard.vision_cards %}{{ card(item, true) }}{% endfor %}</div>
+      <p class="vision-note">Fall indications are experimental. A missing or stale result does not mean a person is safe.</p>
+    </section>
+    <footer class="page-footer"><span>Page snapshot: <time id="snapshot-time" datetime="{{ dashboard.generated_at }}">{{ dashboard.generated_at }}</time></span><a href="/?view=basic">Basic browser view</a></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Sign in · Hearth</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body class="setup-body">
+  <main class="setup-main">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">HEARTH</p>
+        <h1>Sign in<span>.</span></h1>
+        <p class="intro">This dashboard is protected. Use the operator PIN{% if card_registered and local %} or tap your card{% endif %}.</p>
+      </div>
+    </header>
+
+    {% if error %}<div class="notice" role="alert">{{ error }}</div>{% endif %}
+
+    <form class="setup-panel" action="/login" method="post" novalidate>
+      <div class="setup-field">
+        <label for="name">Operator name</label>
+        <input id="name" name="name" type="text" maxlength="40" autocomplete="off" required>
+      </div>
+      <div class="setup-field">
+        <label for="pin">PIN</label>
+        <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password"
+               pattern="[0-9]*" minlength="4" maxlength="8" required>
+      </div>
+      <div class="setup-actions">
+        <button type="submit">Sign in</button>
+      </div>
+    </form>
+
+    {% if card_registered and local %}
+    <form class="setup-panel setup-card" action="/login/card" method="post">
+      <p class="field-hint">On this device you can also sign in with your card:</p>
+      <div class="setup-actions">
+        <button type="submit">Tap the card, then press here</button>
+      </div>
+    </form>
+    {% endif %}
+
+    <footer class="page-footer"><span>Hearth</span><a href="/setup">First-run setup</a></footer>
+  </main>
+</body>
+</html>
