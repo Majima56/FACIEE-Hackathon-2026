@@ -292,6 +292,50 @@ class IoTTests(unittest.TestCase):
         self.assertEqual(state.snapshot()['sensors']['gas_raw']['value'], 187)
         self.assertEqual(state.snapshot()['link']['status'], 'disconnected')
 
+    def test_worker_survives_unexpected_errors_and_keeps_reading(self):
+        state = StateStore(source='iot')
+        reader = self.reader
+        original = reader.read_event
+        calls = []
+
+        class Home:
+            def __init__(self):
+                self.ticks = 0
+            def consume(self, *a): pass
+            def reset_inputs(self): pass
+            def tick(self):
+                self.ticks += 1
+                if self.ticks == 1:
+                    raise AttributeError('simulated bug')
+
+        class Outputs:
+            def attach(self, module): pass
+            def reset(self, module): pass
+            def consume(self, event, module): pass
+            def next_command(self, module): return ('OUT 22 1', 'c' * 32) if not calls[1:] else None
+            def delivery(self, command_id, result): self.result = result
+
+        outputs = Outputs()
+        reader.send = lambda *a: None          # a service answering JSON null
+
+        def read():
+            calls.append(1)
+            if len(calls) >= 8:
+                worker.stop()
+            return original() if len(calls) % 2 else None
+
+        reader.read_event = read
+        worker = IoTWorker(state, reader_factory=lambda *a, **k: reader, home=Home(), outputs=outputs,
+                           retry_seconds=.001, poll_seconds=.001)
+        with self.assertLogs(level='ERROR') as logs:
+            worker.start()
+            worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertGreaterEqual(len(calls), 8)
+        self.assertEqual(outputs.result, {'ok': False, 'delivery': 'unknown'})
+        self.assertIn('unexpected AttributeError', logs.output[0])
+        self.assertNotIn('simulated bug', logs.output[0])
+
     def test_real_gateway_and_client_over_unix_socket(self):
         # Import service source without starting libmosquitto or touching the live service.
         with patch.dict(sys.modules), patch.object(sys, 'path', [str(ROOT / 'iot-protocol-pi/pi'), *sys.path]):

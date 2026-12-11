@@ -905,3 +905,15 @@ the port menu, default suggestion, confirmation and upload arguments were checke
 with a stub arduino-cli. Not verified: a real upload, the Windows script (no
 PowerShell here), macOS (Gatekeeper, bash 3.2), `store_credentials.py` as root on
 the Pi, and the downloads in a real browser.
+
+## IoT worker robustness after a reported reading stop — 2026-12-11
+
+User report: after updating the Arduino with the bundle, sensors worked, then
+stopped; the Wi-Fi environment is very noisy. Not diagnosed yet (no logs seen).
+Static review found no pin conflict in the firmware (PIR D2, DHT D5, RFID 48/49,
+outputs 4 and 22–29; an older handoff mentioned PIR on D24, to be checked on the
+wiring). Found and fixed on the Pi side: `IoTWorker` caught only five exception
+types, so any other error (for example a non-object JSON reply passed to
+`delivery()`) ended acquisition until the app was restarted. Now non-dict replies
+count as uncertain delivery, and any unexpected error is logged as type + file:line
+(no payload) and the session restarts. Test added; 222 tests passed. Not deployed.

@@ -4,6 +4,7 @@ from collections import deque
 import importlib.util
 import json
 import logging
+import traceback
 import math
 from pathlib import Path
 import re
@@ -309,6 +310,8 @@ class IoTWorker(Thread):
                                 result = reader.send(*command)
                             except (OSError, RuntimeError, ValueError):
                                 result = {'ok': False, 'delivery': 'unknown'}
+                            if not isinstance(result, dict):
+                                result = {'ok': False, 'delivery': 'unknown'}
                             self.management.delivery(command[1], result)
                     if self.outputs:
                         # Output commands are explicit, never retried, and only for this module.
@@ -318,14 +321,23 @@ class IoTWorker(Thread):
                                 result = reader.send(*command)
                             except (OSError, RuntimeError, ValueError):
                                 result = {'ok': False, 'delivery': 'unknown'}
+                            if not isinstance(result, dict):
+                                result = {'ok': False, 'delivery': 'unknown'}
                             self.outputs.delivery(command[1], result)
                     if event is None:
                         if self.home:
                             self.home.tick()
                         self._stopping.wait(self.poll_seconds)
-                except (OSError, ValueError, RuntimeError, KeyError, TypeError):
-                    # Do not log payloads, identifiers, socket paths or credentials.
-                    logging.warning('IoT interface unavailable; retrying read-only acquisition')
+                except Exception as exc:
+                    # Do not log payloads, identifiers, socket paths or credentials: only the
+                    # error type and code location. Any error restarts the session instead of
+                    # ending acquisition until the application is restarted.
+                    if isinstance(exc, (OSError, ValueError, RuntimeError, KeyError, TypeError)):
+                        logging.warning('IoT interface unavailable; retrying read-only acquisition')
+                    else:
+                        frame = traceback.extract_tb(exc.__traceback__)[-1]
+                        logging.error('IoT worker: unexpected %s at %s:%s; acquisition restarts',
+                                      type(exc).__name__, Path(frame.filename).name, frame.lineno)
                     self.state.set_connected(False)
                     self.state.set_transport(available=False, broker_connected=False, condition='unavailable')
                     self.state.set_link_message('Local IoT API unavailable; read-only acquisition will retry.')

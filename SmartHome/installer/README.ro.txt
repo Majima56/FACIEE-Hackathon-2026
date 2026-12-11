@@ -81,9 +81,25 @@ PROBLEME FRECVENTE
    - verifica daca ai ales portul corect;
    - apasa o data butonul RESET de pe placa chiar inainte de pasul 6.
 {linux}
-{linux}"Contul tau nu are voie sa foloseasca portul serial"
-{linux}   - ruleaza comanda afisata (sudo usermod -aG ...), apoi iesi din sesiune si intra din
-{linux}     nou sau reporneste calculatorul. Este necesar o singura data.
+{linux}"Contul tau nu are inca voie sa foloseasca portul USB al placii"
+{linux}   Se rezolva o singura data. Scriptul afiseaza comenzile exacte pentru calculatorul
+{linux}   tau; numele grupului poate fi "dialout" (Ubuntu, Debian, Mint) sau "uucp" (Arch,
+{linux}   Manjaro, CachyOS). Mai jos, inlocuieste GRUP cu numele afisat.
+{linux}   1. Copiaza comanda "sudo usermod -aG GRUP numele-tau" afisata, lipeste-o in
+{linux}      terminal (Ctrl+Shift+V) si apasa Enter. Scrie parola contului tau si apasa
+{linux}      Enter; cat o scrii nu apare nimic pe ecran, este normal.
+{linux}   2. Varianta rapida, fara deconectare: in acelasi terminal scrie
+{linux}         newgrp GRUP
+{linux}      apasa Enter, apoi scrie
+{linux}         bash Install-Arduino.sh
+{linux}      si apasa Enter. Instalarea porneste din nou si de data asta are acces la port.
+{linux}   3. Daca mesajul apare in continuare: salveaza ce ai deschis, inchide programele si
+{linux}      iesi din cont din meniul sistemului (de obicei in coltul din dreapta sus sau in
+{linux}      meniul de start: "Deconectare", "Iesire din sesiune" sau "Log out"). Pe ecranul
+{linux}      de autentificare intra din nou cu parola ta. Daca nu gasesti optiunea,
+{linux}      reporneste calculatorul. Deschide apoi din nou terminalul in folderul pachetului
+{linux}      si ruleaza "bash Install-Arduino.sh".
+{linux}   Verificare: comanda "groups" afiseaza grupurile contului; GRUP trebuie sa apara.
 
 "Fisierul descarcat nu corespunde sumei de control"
    - nu ocoli aceasta verificare. Poate fi o descarcare corupta sau o retea care

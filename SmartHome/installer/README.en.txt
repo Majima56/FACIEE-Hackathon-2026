@@ -80,9 +80,24 @@ TROUBLESHOOTING
    - check that you chose the right port;
    - press the board's RESET button once right before step 6.
 {linux}
-{linux}"Your account may not use the serial port"
-{linux}   - run the command shown (sudo usermod -aG ...), then sign out and in again or
-{linux}     restart the computer. This is needed only once.
+{linux}"Your account may not use the board's USB port yet"
+{linux}   This is fixed once. The script shows the exact commands for your computer; the
+{linux}   group is usually "dialout" (Ubuntu, Debian, Mint) or "uucp" (Arch, Manjaro,
+{linux}   CachyOS). Below, replace GROUP with the name shown.
+{linux}   1. Copy the command "sudo usermod -aG GROUP your-name" shown, paste it into the
+{linux}      terminal (Ctrl+Shift+V) and press Enter. Type your account password and press
+{linux}      Enter; nothing appears on screen while you type it, that is normal.
+{linux}   2. Quick way, no sign-out: in the same terminal type
+{linux}         newgrp GROUP
+{linux}      press Enter, then type
+{linux}         bash Install-Arduino.sh
+{linux}      and press Enter. The installation starts again, now with access to the port.
+{linux}   3. If the message still appears: save your work, close your programs and sign out
+{linux}      from the system menu (usually top-right corner or the start menu: "Log out",
+{linux}      "Sign out" or "End session"). On the login screen sign in again with your
+{linux}      password. If you cannot find it, restart the computer. Then open the terminal
+{linux}      in the bundle folder again and run "bash Install-Arduino.sh".
+{linux}   Check: the "groups" command lists your account groups; GROUP must be there.
 
 "The downloaded file does not match the official checksum"
    - do not bypass this check. The download may be corrupt or a network may be

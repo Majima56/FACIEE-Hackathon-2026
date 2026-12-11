@@ -148,8 +148,15 @@ fi
 printf '%s %s\n' "@@PORT_CHOSEN@@" "$PORT"
 if [ "$OS_NAME" = Linux ] && [ -e "$PORT" ] && [ ! -w "$PORT" ]; then
   GROUP="$(stat -c %G "$PORT" 2>/dev/null || echo dialout)"
-  printf '\n%s\n  sudo usermod -aG %s %s\n%s\n' "@@NO_PERMISSION@@" "$GROUP" "$(id -un)" "@@RELOGIN@@"
-  fail "@@UPLOAD_FAILED@@"
+  case "$GROUP" in
+    dialout|uucp|plugdev) ;;
+    *) printf '\n%s %s\n' "@@PERM_UNKNOWN@@" "$GROUP"; finish; exit 1 ;;
+  esac
+  printf '\n%s\n\n%s\n\n    sudo usermod -aG %s %s\n\n' "@@NO_PERMISSION@@" "@@PERM_STEP1@@" "$GROUP" "$(id -un)"
+  printf '%s\n\n    newgrp %s\n    bash Install-Arduino.sh\n\n' "@@PERM_STEP2@@" "$GROUP"
+  printf '%s\n\n%s %s\n' "@@PERM_FALLBACK@@" "@@PERM_CHECK@@" "$GROUP"
+  finish
+  exit 1
 fi
 
 if [ "$ASSUME_YES" != 1 ]; then

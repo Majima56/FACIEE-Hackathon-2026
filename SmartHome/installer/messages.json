@@ -26,14 +26,18 @@
     "CHOOSE_PORT": "Scrie numarul portului pe care este Arduino Mega",
     "BAD_CHOICE": "Alegere invalida. Ruleaza din nou si scrie unul dintre numerele din lista.",
     "PORT_CHOSEN": "Port ales:",
-    "NO_PERMISSION": "Contul tau nu are voie sa foloseasca portul serial. Ruleaza o singura data comanda:",
-    "RELOGIN": "apoi deconecteaza-te din sesiune si conecteaza-te din nou (sau reporneste calculatorul) si ruleaza din nou.",
+    "NO_PERMISSION": "Contul tau nu are inca voie sa foloseasca portul USB al placii. Se rezolva o singura data, in doi pasi.",
     "UPLOAD_WARNING": "Incarcarea inlocuieste programul de pe Arduino si reporneste placa. Iesirile (releu, usi, lumini) pornesc oprite.",
     "CONFIRM": "Incarc acum programul pe placa?",
     "CANCELLED": "Anulat. Nimic nu a fost incarcat.",
     "STEP_UPLOAD": "Pasul 6/6: incarc programul pe placa (nu deconecta cablul)",
     "UPLOAD_FAILED": "Incarcarea a esuat. Inchide Arduino IDE sau alte programe care folosesc portul, verifica portul ales si incearca din nou; vezi si sectiunea Probleme din CITESTE-MA.txt.",
-    "DONE": "Gata! Programul a fost incarcat. Intoarce-te in Hearth-Berry, pagina Sistem, si asteapta primele date de la senzori."
+    "DONE": "Gata! Programul a fost incarcat. Intoarce-te in Hearth-Berry, pagina Sistem, si asteapta primele date de la senzori.",
+    "PERM_STEP1": "Pasul 1: copiaza comanda de mai jos, lipeste-o in aceasta fereastra (Ctrl+Shift+V) si apasa Enter. Cand ti se cere parola, scrie parola contului tau si apasa Enter. Cat scrii parola nu apare nimic pe ecran; este normal.",
+    "PERM_STEP2": "Pasul 2 (varianta rapida, fara deconectare): in aceeasi fereastra ruleaza pe rand cele doua comenzi de mai jos. Prima deschide o sesiune noua in care permisiunea este deja activa; a doua porneste din nou instalarea.",
+    "PERM_FALLBACK": "Daca tot apare acest mesaj: salveaza ce ai deschis si inchide programele. Apoi iesi din cont din meniul sistemului (de obicei in coltul din dreapta sus sau in meniul de start; optiunea se numeste Deconectare, Iesire din sesiune sau Log out) si intra din nou cu parola ta. Daca nu gasesti optiunea, reporneste calculatorul. Apoi deschide din nou un terminal in folderul pachetului si ruleaza: bash Install-Arduino.sh",
+    "PERM_CHECK": "Verificare: comanda groups afiseaza grupurile contului tau; in lista trebuie sa apara:",
+    "PERM_UNKNOWN": "Portul ales nu pare sa fie al unei placi Arduino (nu apartine unui grup pentru porturi seriale). Verifica portul ales si ruleaza din nou; nu adauga contul in alte grupuri. Grupul fisierului este:"
   },
   "en": {
     "USAGE": "Usage",
@@ -62,13 +66,17 @@
     "CHOOSE_PORT": "Type the number of the port the Arduino Mega is on",
     "BAD_CHOICE": "Invalid choice. Run again and type one of the numbers in the list.",
     "PORT_CHOSEN": "Chosen port:",
-    "NO_PERMISSION": "Your account may not use the serial port. Run this command once:",
-    "RELOGIN": "then sign out and sign in again (or restart the computer) and run again.",
+    "NO_PERMISSION": "Your account may not use the USB port of the board yet. This is fixed once, in two steps.",
     "UPLOAD_WARNING": "Uploading replaces the program on the Arduino and restarts the board. Outputs (relay, doors, lights) start off.",
     "CONFIRM": "Upload the program to the board now?",
     "CANCELLED": "Cancelled. Nothing was uploaded.",
     "STEP_UPLOAD": "Step 6/6: uploading the program to the board (do not unplug the cable)",
     "UPLOAD_FAILED": "Uploading failed. Close the Arduino IDE or other programs using the port, check the chosen port and try again; see also Troubleshooting in README.txt.",
-    "DONE": "Done! The program was uploaded. Go back to Hearth-Berry, System page, and wait for the first sensor data."
+    "DONE": "Done! The program was uploaded. Go back to Hearth-Berry, System page, and wait for the first sensor data.",
+    "PERM_STEP1": "Step 1: copy the command below, paste it into this window (Ctrl+Shift+V) and press Enter. When asked for a password, type your account password and press Enter. Nothing appears on screen while you type it; that is normal.",
+    "PERM_STEP2": "Step 2 (quick way, no sign-out): in the same window run the two commands below one after the other. The first opens a new session in which the permission is already active; the second starts the installation again.",
+    "PERM_FALLBACK": "If this message still appears: save your work and close your programs. Then sign out from the system menu (usually top-right corner or the start menu; the option is called Log out, Sign out or End session) and sign in again with your password. If you cannot find it, restart the computer. Then open a terminal in the bundle folder again and run: bash Install-Arduino.sh",
+    "PERM_CHECK": "Check: the groups command lists your account groups; this one must be in the list:",
+    "PERM_UNKNOWN": "The chosen port does not look like an Arduino board (it does not belong to a serial port group). Check the chosen port and run again; do not add your account to other groups. The group of the file is:"
   }
 }
