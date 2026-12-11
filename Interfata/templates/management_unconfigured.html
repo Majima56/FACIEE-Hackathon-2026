@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}Administration setup{% endblock %}
+{% block title %}{{ _('Caretaker setup') }}{% endblock %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow">GET STARTED</p><h1>Set up administration</h1><p class="intro">Create an administrator account to access real readings, configure sensors and register cards.</p></div></header>
-<section class="app-panel"><h2>1. Create your private administrator configuration</h2><p>On the Pi, run the following command from the application directory. It asks for a password and keeps it out of shell history.</p>
+<header class="page-header"><div><p class="eyebrow">{{ _('GET STARTED') }}</p><h1>{{ _('Set up caretaker access') }}</h1><p class="intro">{{ _('Create a caretaker account to access real readings, configure sensors and register cards.') }}</p></div></header>
+<section class="app-panel"><h2>{{ _('1. Create your private caretaker configuration') }}</h2><p>{{ _('On the Pi, run the following command from the application directory. It asks for a password and keeps it out of shell history.') }}</p>
 <pre>py-ml main.py --init-management ~/.config/faciee-demo/management.json</pre></section>
-<section class="app-panel"><h2>2. Start the connected application</h2><pre>py-ml main.py --management-config ~/.config/faciee-demo/management.json --iot-device</pre><p>Keep your existing IoT service and paired keys. Add --vision if you want camera observations.</p></section>
-<section class="app-panel"><h2>3. Return here and sign in</h2><p>Use username <strong>admin</strong> and the password you chose. Your browser will ask for them. Then check the device, configure sensors, and enroll cards using this application's navigation.</p><p>For remote administration use an SSH tunnel or HTTPS. Sensor firmware must also be installed before readings and device settings are available.</p><p>After initialization, restart the application with the configuration and sign in to check readiness.</p></section>
+<section class="app-panel"><h2>{{ _('2. Start the connected application') }}</h2><pre>py-ml main.py --management-config ~/.config/faciee-demo/management.json --iot-device</pre><p>{{ _('Keep your existing IoT service and paired keys. Add --vision if you want camera observations.') }}</p></section>
+<section class="app-panel"><h2>{{ _('3. Return here and sign in') }}</h2><p>{{ _('Use username') }} <strong>caretaker</strong> {{ _("and the password you chose. Your browser will ask for them. Then check the device, configure sensors, and enroll cards using this application's navigation.") }}</p><p>{{ _('For remote administration use an SSH tunnel or HTTPS. Sensor firmware must also be installed before readings and device settings are available.') }}</p><p>{{ _('After initialization, restart the application with the configuration and sign in to check readiness.') }}</p></section>
 {% endblock %}

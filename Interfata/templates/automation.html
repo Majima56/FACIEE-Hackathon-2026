@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Automations') }}{% endblock %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">{{ _('ADMINISTRATION') }}</p><h1>{{ _('Automations') }}</h1><p class="intro">{{ _('Thermostat, motion lighting and hand gestures. All commands are logical states until physical outputs are wired and approved.') }}</p></div><a class="button-link" href="{{ nav_url('management.automation') }}">{{ _('Refresh') }}</a></header>
+{% if error %}<p class="notice" role="alert"><strong>{{ _(error) }}</strong></p>{% endif %}
+{% if notice %}<p class="notice success" role="status">{{ _(notice) }}</p>{% endif %}
+{% if home %}<section class="app-panel"><h2>{{ _('Current state') }}</h2>
+<table summary="{{ _('Current automation states') }}"><tr><th scope="col">{{ _('Function') }}</th><th scope="col">{{ _('State') }}</th></tr>
+<tr><th scope="row">{{ _('Presence at home') }}</th><td><strong>{{ _({'occupied': 'Someone is home', 'empty': 'Nobody home', 'unknown': 'Unknown'}[home.occupancy.state]) }}</strong><br>{{ _(home.occupancy.reason) }}</td></tr>
+<tr><th scope="row">{{ _('Thermostat') }}</th><td><strong>{{ _({'idle': 'Idle', 'heating': 'Heating', 'cooling': 'Ventilation / window'}[home.thermostat.mode]) }}</strong><br>{{ _(home.thermostat.reason, **home.thermostat['values']) }}</td></tr>
+<tr><th scope="row">{{ _('Lights') }}</th><td><strong>{{ _('On' if home.lights.state == 'on' else 'Off') }}</strong>{% if home.lights.manual_hold %}<br>{{ _('Held off until motion stops') }}{% endif %}</td></tr>
+</table></section>{% else %}<section class="app-panel"><p>{{ _('The household policy engine is not running. Settings are saved and apply after the integrated application starts.') }}</p></section>{% endif %}
+<form action="{{ nav_url('management.automation') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="automation">
+<section class="app-panel management-forms"><h2>{{ _('Thermostat') }}</h2>
+<p>{{ _('When someone is home: below the heating threshold heating is requested; above the cooling threshold ventilation or opening a window is requested. When nobody is home, heating is switched off (and ventilation stopped). Every change sends a low-importance notification.') }}</p>
+<p><label><input type="checkbox" name="thermostat_enabled"{% if settings.thermostat_enabled %} checked{% endif %}> {{ _('Enable thermostat automation') }}</label></p>
+<p><label for="heat_below">{{ _('Heat when colder than (5–30 °C)') }}</label> <input id="heat_below" name="heat_below" value="{{ settings.heat_below }}" inputmode="decimal" size="6"></p>
+<p><label for="cool_above">{{ _('Ventilate / open a window when warmer than (15–40 °C)') }}</label> <input id="cool_above" name="cool_above" value="{{ settings.cool_above }}" inputmode="decimal" size="6"></p>
+<p><label for="hysteresis">{{ _('Hysteresis (0.2–3 °C)') }}</label> <input id="hysteresis" name="hysteresis" value="{{ settings.hysteresis }}" inputmode="decimal" size="6"></p>
+<p>{{ _('The temperature uses the Pi correction from Sensors. Without a current reading for two minutes an active mode is stopped.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Presence at home') }}</h2>
+<p>{{ _('Presence comes from PIR motion, card activity and people seen by the camera. An armed logical alarm always means that residents are away.') }}</p>
+<p><label for="occupancy_minutes">{{ _('Treat the home as empty after no presence for (5–240 min)') }}</label> <input id="occupancy_minutes" name="occupancy_minutes" value="{{ settings.occupancy_minutes }}" inputmode="numeric" size="5"></p>
+<p><label><input type="checkbox" name="away_requires_alarm"{% if settings.away_requires_alarm %} checked{% endif %}> {{ _('Only an armed alarm means nobody is home') }}</label></p>
+<p>{{ _('Choose this if a resident may stay still for a long time (for example in bed); motion sensors cannot tell that a still person is present.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Motion lighting') }}</h2>
+<p><label><input type="checkbox" name="lights_enabled"{% if settings.lights_enabled %} checked{% endif %}> {{ _('Switch lights on when motion is detected (alarm disarmed)') }}</label></p>
+<p><label for="lights_off_minutes">{{ _('Switch off after no motion for (1–120 min)') }}</label> <input id="lights_off_minutes" name="lights_off_minutes" value="{{ settings.lights_off_minutes }}" inputmode="numeric" size="5"></p></section>
+<section class="app-panel management-forms"><h2>{{ _('Hand gestures') }}</h2>
+<p>{{ _('Gestures need the camera worker (--vision). Recognition is experimental: it can miss a gesture or detect one by mistake, so the console buttons remain available.') }}</p>
+<p><label><input type="checkbox" name="gestures_enabled"{% if settings.gestures_enabled %} checked{% endif %}> {{ _('React to hand gestures') }}</label></p>
+<p><label for="emergency_gesture">{{ _('Emergency gesture (high-importance alarm)') }}</label> <select id="emergency_gesture" name="emergency_gesture">{% for choice in emergency_choices %}<option value="{{ choice }}"{% if choice == settings.emergency_gesture %} selected{% endif %}>{{ _('Signal for help: open palm, then closed fist' if choice == 'signal_for_help' else choice) }}{% if choice != 'signal_for_help' %} ({{ _('hold about 1 second') }}){% endif %}</option>{% endfor %}</select></p>
+<p><label for="lights_off_gesture">{{ _('Lights-off gesture (low-importance notification)') }}</label> <select id="lights_off_gesture" name="lights_off_gesture"><option value=""{% if not settings.lights_off_gesture %} selected{% endif %}>{{ _('None') }}</option>{% for choice in gesture_labels %}<option value="{{ choice }}"{% if choice == settings.lights_off_gesture %} selected{% endif %}>{{ _(choice) }}</option>{% endfor %}</select></p>
+<p>{{ _('The two gestures must differ. The signal for help uses both open palm and closed fist.') }}</p></section>
+<section class="app-panel management-forms"><p><input type="submit" value="{{ _('Save automation settings') }}"></p>
+<p><a href="{{ nav_url('management.notifications') }}">{{ _('Webhook and e-mail contacts') }}</a></p></section>
+</form>
+{% endblock %}

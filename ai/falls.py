@@ -86,12 +86,19 @@ class FallTracker:
     def __init__(self, max_people=4):
         self.tracks = []
         self.max_people = max_people
+        # Per pose of the last update: True/False latched fall state, None if unusable.
+        self.pose_flags = []
 
     def update(self, now, poses):
-        valid = [f for pose in poses if (f := extract_features(pose)) is not None]
+        features_by_pose = [extract_features(pose) for pose in poses]
+        valid = [f for f in features_by_pose if f is not None]
         remaining = [track for track in self.tracks if now - track.at <= 2]
         active = []
-        for features in valid:
+        self.pose_flags = []
+        for features in features_by_pose:
+            if features is None:
+                self.pose_flags.append(None)
+                continue
             candidates = [track for track in remaining if now - track.at <= 1 and
                           math.hypot(features.hip_x - track.features.hip_x,
                                      features.hip_y - track.features.hip_y) < .25]
@@ -102,6 +109,8 @@ class FallTracker:
             track.rule.update(now, features)
             track.features, track.at = features, now
             active.append(track)
+            # Like the frame result: without enough history the state is unknown, not 'no fall'.
+            self.pose_flags.append(True if track.rule.alert_latched else False if track.rule.ready else None)
         self.tracks = (active + remaining)[:self.max_people * 2]
         if any(track.rule.alert_latched for track in self.tracks):
             return True

@@ -67,6 +67,32 @@ int main() {
   assert(eventCount == 0 && !commandPending && !enrollmentId[0]);
   link.online = true; ++link.session; loop();
   assert(link.payloads.back().find("\"type\":\"telemetry\"") != std::string::npos);
+
+  // Each wire slot arrives after telemetry is due. Both queued INFO and the
+  // next periodic measurement must still get a turn.
+  link.busy = true;
+  command("INFO", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); loop();
+  command("INFO", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"); loop();
+  assert(eventCount == 2);
+  link.busy = false;
+  fakeMillis += intervalTelemetry + 500; loop();
+  assert(link.payloads.back().find("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") != std::string::npos);
+  fakeMillis += intervalTelemetry + 500; loop();
+  assert(link.payloads.back().find("\"type\":\"telemetry\"") != std::string::npos);
+  fakeMillis += intervalTelemetry + 500; loop();
+  assert(link.payloads.back().find("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") != std::string::npos);
+  assert(eventCount == 0);
+
+  const unsigned reads = dht.reads, polls = link.polls;
+  link.busy = true;
+  fakeMillis += intervalDht;
+  loop();
+  assert(dht.reads == reads);  // Do not mask UART interrupts while AT is busy.
+  assert(link.polls == polls + 4);  // Three loop polls and one during RFID wait.
+  link.busy = false;
+  loop();
+  assert(dht.reads == reads + 1);
+
   dhtError = true;
   char failedSample[300]; fullTelemetry(failedSample, sizeof failedSample, nullptr);
   link.payloads.emplace_back(failedSample);

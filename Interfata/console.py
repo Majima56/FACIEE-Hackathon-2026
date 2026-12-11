@@ -1,6 +1,6 @@
 """Resident card-plus-PIN console. Hardware actions remain unmapped."""
 from flask import Blueprint, g, redirect, render_template, request, Response, url_for
-from Interfata.access import local_connection, validate_form
+from Interfata.access import validate_form
 from Interfata.auth import resolve_identity, COOKIE_NAME
 
 
@@ -11,8 +11,6 @@ def register_console(app, state, manager):
     def authorize():
         if manager is None:
             return render_template('management_unconfigured.html'), 503
-        if not local_connection():
-            return Response('Resident console requires localhost/SSH forwarding and a recent card scan.', status=403)
         if request.endpoint == 'console.start':
             return None
         outcome, identity = resolve_identity(manager, app.extensions['sessions'], scope='resident')
@@ -44,7 +42,7 @@ def register_console(app, state, manager):
                 if action == 'logout':
                     manager.residents.revoke(resident.card_id)
                     app.extensions['sessions'].revoke_resident(resident.card_id)
-                    response = redirect(url_for('console.start', view=request.args.get('view')), code=303)
+                    response = redirect(url_for('console.start', view=request.args.get('view'), lang=request.args.get('lang')), code=303)
                     response.delete_cookie(COOKIE_NAME, path='/')
                     return response
                 if action == 'pin':
@@ -53,12 +51,14 @@ def register_console(app, state, manager):
                     manager.set_card_pin(resident.card_id, request.form.get('pin'))
                     app.extensions['sessions'].revoke_resident(resident.card_id)
                     return render_template('console_login.html', login_error='pin_changed')
-                if action not in ('arm', 'disarm', 'door', 'reset_gas'):
+                if action not in ('arm', 'disarm', 'door', 'reset_gas', 'emergency', 'acknowledge',
+                                  'lights_on', 'lights_off'):
                     raise ValueError('This operation is not part of the resident console')
-                if manager.home is None or state.source == 'disabled':
+                if manager.home is None or (state.source == 'disabled' and action != 'emergency'):
                     raise ValueError('The household policy worker is not running')
                 manager.home.request(action, role=resident.role, verified=True)
-                message = 'Request queued. Refresh to see the policy result; no physical door or siren output is configured.'
+                message = (manager.emergency_message() if action == 'emergency' else
+                           'Request queued. Refresh to see the policy result; no physical door or siren output is configured.')
             except ValueError as exc:
                 error = str(exc)
         home = manager.home.snapshot() if manager.home else None

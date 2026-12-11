@@ -97,7 +97,13 @@ class FallTests(unittest.TestCase):
         for now in (10.6, 11.2, 11.8):
             self.assertFalse(tracker.update(now, [pose(x=.8, y=.3), pose(x=.2, y=.5, horizontal=True)]))
         self.assertTrue(tracker.update(12.2, [pose(x=.8, y=.3), pose(x=.2, y=.5, horizontal=True)]))
+        # The live view marks only the person whose own history latched; the other
+        # has no sample 0.5–0.9 s old at this cadence, so it is unknown, not "no fall".
+        self.assertEqual(tracker.pose_flags, [None, True])
+        tracker.update(12.3, [pose(x=.2, y=.5, horizontal=True), pose(visibility=.1)])
+        self.assertEqual(tracker.pose_flags, [True, None])
         self.assertTrue(tracker.update(12.5, []))
+        self.assertEqual(tracker.pose_flags, [])
         self.assertIsNone(tracker.update(15, []))
         self.assertLessEqual(len(tracker.tracks), 8)
 
@@ -153,8 +159,9 @@ class WorkerAndStateTests(unittest.TestCase):
         engine = MagicMock()
         engine.__enter__.return_value = engine
         engine.process.return_value = VisionResult('test', (HandSignal('Palm', .9),), True, 2)
+        home = MagicMock()
         worker = VisionWorker(state, 'g', 'p', camera_factory=lambda: camera,
-                              inference_factory=lambda *a, **k: engine)
+                              inference_factory=lambda *a, **k: engine, home=home)
         publish = state.publish_vision
         def publish_and_stop(*args, **kwargs):
             publish(*args, **kwargs)
@@ -164,14 +171,15 @@ class WorkerAndStateTests(unittest.TestCase):
         worker.join(timeout=2)
         self.assertFalse(worker.is_alive())
         engine.process.assert_called_once()
+        # Gestures and fall onset reach the household policies from the same result.
+        home.consume_vision.assert_called_once_with(engine.process.return_value)
         self.assertEqual(engine.process.call_args.args[0].jpeg, b'new')
         camera.__exit__.assert_called_once()
         self.assertEqual(state.snapshot()['vision']['people_count'], 2)
-        client = create_app(state, protect=False).test_client()
-        for url in ('/?view=basic', '/?view=modern'):
-            html = client.get(url).text
-            self.assertIn('Palm', html)
-            self.assertIn('Possible fall', html)
+        cards = create_app(state, protect=False).test_client().get('/api/state?lang=ro').json['presentation']['vision_cards']
+        values = [card['value'] for card in cards]
+        self.assertIn('Palm', values)
+        self.assertIn('Posibilă cădere', values)
 
     def test_startup_error_is_visible_and_does_not_clear_sensor_values(self):
         state = StateStore()
@@ -188,7 +196,7 @@ class WorkerAndStateTests(unittest.TestCase):
         self.assertEqual(snapshot['sensors']['gas_raw']['value'], 123)
         client = create_app(state, protect=False).test_client()
         for url in ('/?view=basic', '/?view=modern'):
-            self.assertIn('Processing error', client.get(url).text)
+            self.assertIn('Eroare de procesare', client.get(url).text)
 
     def test_inference_latency_is_included_in_freshness(self):
         state = StateStore(clock=lambda: 20)

@@ -1,63 +1,75 @@
 {% extends 'base.html' %}
-{% block title %}{{ page_title }}{% endblock %}
+{% block title %}{{ _(page_title) }}{% endblock %}
+{% block scripts %}{% if section in ('device', 'cards') and not basic %}<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>{% endif %}{% endblock %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow">ADMINISTRATION</p><h1>{{ page_title }}</h1><p class="intro">{{ page_intro }}</p></div><a class="button-link" href="{{ nav_url(request.endpoint) }}">Refresh</a></header>
-{% if error %}<p class="notice" role="alert"><strong>{{ error }}</strong></p>{% endif %}
-{% if notice %}<p class="notice success" role="status">{{ notice }}</p>{% endif %}
-{% if management.pending %}<p class="notice" role="status">A device request is in progress. Refresh to see its confirmed outcome.</p>{% endif %}
-{% if section == 'device' %}<section class="app-panel readiness" data-stage="{{ system.stage }}"><h2>{{ system.title }}</h2><p>{{ system.detail }}</p><p><a href="{{ nav_url('system') }}">View setup checklist and sensor health</a></p></section>{% endif %}
+<header class="page-header"><div><p class="eyebrow">{{ _('ADMINISTRATION') }}</p><h1>{{ _(page_title) }}</h1><p class="intro">{{ _(page_intro) }}</p></div><a class="button-link"{% if section in ('device', 'cards') %} data-live-refresh{% endif %} href="{{ nav_url(request.endpoint) }}">{{ _('Refresh') }}</a></header>
+{% if error %}<p class="notice" role="alert"><strong>{{ _(error) }}</strong></p>{% endif %}
+{% if notice %}<p class="notice success" role="status">{{ _(notice) }}</p>{% endif %}
+{% if section == 'device' and not basic %}
+{% include 'live_message.html' %}
+<p class="notice" role="status" data-check-pending{% if not management.pending %} hidden{% endif %}>{{ _('A device request is in progress.') }}</p>
+{% elif section == 'cards' and not basic %}{% include 'live_message.html' %}
+{% elif management.pending %}<p class="notice" role="status">{{ _('A device request is in progress. Refresh to see its confirmed outcome.') }}</p>{% endif %}
+{% if section == 'device' %}<section class="app-panel readiness" data-system-readiness data-stage="{{ system.stage }}"><h2 data-readiness-title>{{ _(system.title) }}</h2><p data-readiness-detail>{{ _(system.detail) }}</p><p><a href="{{ nav_url('system') }}">{{ _('View setup checklist and sensor health') }}</a></p></section>{% endif %}
 <section class="app-panel management-forms">
 {% if section == 'device' %}
-<h2>Setup and device checks</h2>
-<p>{{ dashboard.sensor_source }} · {{ dashboard.link_label }}.</p>
-{% if snapshot.link.message %}<p class="notice">{{ snapshot.link.message }}</p>{% endif %}
-<p>Firmware: {{ management.firmware or 'Not confirmed' }}. {{ management.outcome }}</p>
-<form action="{{ nav_url(request.endpoint) }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="check"><input type="submit" value="Check device"{% if not management.can_check %} disabled{% endif %}></p></form>
-<p>The app checks firmware automatically after fresh sensor readings arrive. A broker acknowledgement alone does not confirm device execution.</p>
-<p>The connection-test Arduino program only sends a demo marker. Installing the sensor program is a separate setup step; the existing wireless interface cannot flash firmware. Reuse the matching provisioning header and the sensor program described in Arduino to Rasp/PROTOCOL.md. No relay switching or firmware flashing is performed by this page.</p>
+<h2>{{ _('Setup and device checks') }}</h2>
+<p>{{ dashboard.sensor_source }} · <span id="link-status">{{ dashboard.link_label }}</span>.</p>
+<p data-packet-age{% if not system.packet_age_label %} hidden{% endif %}>{{ system.packet_age_label }}</p>
+<p id="sensor-message" class="notice"{% if not snapshot.link.message %} hidden{% endif %}>{{ _(snapshot.link.message or '') }}</p>
+<p>{{ _('Firmware:') }} <strong data-check-firmware>{{ _(management.firmware or 'Not confirmed') }}</strong></p>
+<p role="status"><strong data-check-operation>{{ _(operation_label) }}</strong> · <span data-check-outcome>{{ _(management.outcome) }}</span></p>
+<form action="{{ nav_url(request.endpoint) }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="check"><input type="submit" data-check-submit value="{{ _('Check device') }}"{% if not management.can_check %} disabled{% endif %}></p></form>
+<p>{{ _('The app checks firmware automatically after fresh sensor readings arrive. A broker acknowledgement alone does not confirm device execution.') }}</p>
+{% if not basic or system.diagnostic_firmware %}<p data-diagnostic-firmware{% if not system.diagnostic_firmware %} hidden{% endif %}>{{ _('This Arduino is sending connection-test messages. Install the sensor sketch with the existing paired keys to receive measurements.') }} <a href="{{ nav_url('system') }}">{{ _('Firmware setup') }}</a></p>{% endif %}
 {% elif section == 'sensors' %}
-<h2>Sensor checks and reference corrections</h2>
-<table summary="Raw readings and freshness"><tr><th scope="col">Sensor</th><th scope="col">Raw reading</th><th scope="col">Status</th></tr>
+<h2>{{ _('Sensor checks and reference corrections') }}</h2>
+<table summary="{{ _('Raw readings and freshness') }}"><tr><th scope="col">{{ _('Sensor') }}</th><th scope="col">{{ _('Raw reading') }}</th><th scope="col">{{ _('Status') }}</th></tr>
 {% for card in raw_dashboard.sensor_cards if card.id != 'rfid_seen' %}<tr><th scope="row">{{ card.title }}</th><td>{{ card.value }} {{ card.unit }}</td><td>{{ card.status_label }}<br>{{ card.age }}</td></tr>{% endfor %}</table>
-<p>Compare temperature and humidity with a trusted reference. Enter reference minus raw reading as the correction. Corrections apply on the Pi; raw values remain available. PIR sensitivity/delay and MQ-2 electrical calibration are hardware settings; no remote control is assumed.</p>
+<p>{{ _('Compare temperature and humidity with a trusted reference. Enter reference minus raw reading as the correction. Corrections apply on the Pi; raw values remain available. PIR sensitivity/delay and MQ-2 electrical calibration are hardware settings; no remote control is assumed.') }}</p>
 <form action="{{ nav_url(request.endpoint) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="calibration">
-<p><label for="temperature_offset">Temperature correction (−10 to +10 °C)</label> <input id="temperature_offset" name="temperature_offset" value="{{ management.settings.temperature_offset }}"></p>
-<p><label for="humidity_offset">Humidity correction (−20 to +20 percentage points)</label> <input id="humidity_offset" name="humidity_offset" value="{{ management.settings.humidity_offset }}"></p>
-<p><label for="gas_reference">Gas reference (optional raw ADC 0–1023)</label> <input id="gas_reference" name="gas_reference" value="{{ management.settings.gas_reference if management.settings.gas_reference is not none else '' }}"></p>
-<p>Record a reference only under known conditions after sensor warm-up. It is not a ppm conversion, certified calibration or automatic relay threshold.</p>
-<p><input type="submit" value="Save Pi reference corrections"></p></form>
-<h2>Sampling parameters</h2>
-{% if not management.can_configure %}<p class="notice">Sampling changes need a connected, compatible device and no pending request. <a href="{{ nav_url('management.index') }}">Check the device</a> to continue.</p>{% endif %}
-<p>Changes require confirmed iot-2 firmware. Device-confirmed settings are saved on the Pi and restored after a new compatible firmware check. Broker acceptance alone does not save a setting; uncertain requests are not retried.</p>
-{% if management.desired %}<p><strong>Saved settings:</strong> DHT {{ management.desired.dht_ms }} ms · Gas {{ management.desired.gas_ms }} ms · Telemetry {{ management.desired.telemetry_ms }} ms.</p>{% endif %}
-<p><strong>Device confirmation:</strong> {{ operation_label }}. {{ management.outcome }}</p>
+<p><label for="temperature_offset">{{ _('Temperature correction (−10 to +10 °C)') }}</label> <input id="temperature_offset" name="temperature_offset" value="{{ management.settings.temperature_offset }}"></p>
+<p><label for="humidity_offset">{{ _('Humidity correction (−20 to +20 percentage points)') }}</label> <input id="humidity_offset" name="humidity_offset" value="{{ management.settings.humidity_offset }}"></p>
+<p><label for="gas_reference">{{ _('Gas reference (optional raw ADC 0–1023)') }}</label> <input id="gas_reference" name="gas_reference" value="{{ management.settings.gas_reference if management.settings.gas_reference is not none else '' }}"></p>
+<p>{{ _('Record a reference only under known conditions after sensor warm-up. It is not a ppm conversion, certified calibration or automatic relay threshold.') }}</p>
+<p><input type="submit" value="{{ _('Save Pi reference corrections') }}"></p></form>
+<h2>{{ _('Sampling parameters') }}</h2>
+{% if not management.can_configure %}<p class="notice">{{ _('Sampling changes need a connected, compatible device and no pending request.') }} <a href="{{ nav_url('management.index') }}">{{ _('Check the device') }}</a> {{ _('to continue.') }}</p>{% endif %}
+<p>{{ _('Changes require confirmed iot-2 firmware. Device-confirmed settings are saved on the Pi and restored after a new compatible firmware check. Broker acceptance alone does not save a setting; uncertain requests are not retried.') }}</p>
+{% if management.desired %}<p><strong>{{ _('Saved settings:') }}</strong> DHT {{ management.desired.dht_ms }} {{ _('ms · Gas') }} {{ management.desired.gas_ms }} {{ _('ms · Telemetry') }} {{ management.desired.telemetry_ms }} ms.</p>{% endif %}
+<p><strong>{{ _('Device confirmation:') }}</strong> {{ _(operation_label) }}. {{ _(management.outcome) }}</p>
 <form action="{{ nav_url(request.endpoint) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="intervals">
-<p><label for="dht_ms">DHT sampling interval (2000–60000 ms)</label> <input id="dht_ms" name="dht_ms" value="{{ management.observed.dht_ms if management.observed else 2000 }}"></p>
-<p><label for="gas_ms">Gas sampling interval (100–60000 ms)</label> <input id="gas_ms" name="gas_ms" value="{{ management.observed.gas_ms if management.observed else 1000 }}"></p>
-<p><label for="telemetry_ms">Telemetry publication interval (2000–60000 ms)</label> <input id="telemetry_ms" name="telemetry_ms" value="{{ management.observed.telemetry_ms if management.observed else 2000 }}"></p>
-<p><input type="submit" value="Apply sampling intervals"{% if not management.can_configure %} disabled{% endif %}></p></form>
+<p><label for="dht_ms">{{ _('DHT sampling interval (2000–60000 ms)') }}</label> <input id="dht_ms" name="dht_ms" value="{{ management.observed.dht_ms if management.observed else 2000 }}"></p>
+<p><label for="gas_ms">{{ _('Gas sampling interval (100–60000 ms)') }}</label> <input id="gas_ms" name="gas_ms" value="{{ management.observed.gas_ms if management.observed else 1000 }}"></p>
+<p><label for="telemetry_ms">{{ _('Telemetry publication interval (2000–60000 ms)') }}</label> <input id="telemetry_ms" name="telemetry_ms" value="{{ management.observed.telemetry_ms if management.observed else 2000 }}"></p>
+<p><input type="submit" value="{{ _('Apply sampling intervals') }}"{% if not management.can_configure %} disabled{% endif %}></p></form>
 {% elif section == 'cards' %}
-<h2>RFID cards and roles</h2>
-{% if not management.can_enroll and not management.enrollment_active %}<p class="notice">Enrollment needs fresh telemetry and confirmed reader-arming support. <a href="{{ nav_url('system') }}">Check the system connection</a> before scanning a new card.</p>{% endif %}
-<p>Roles: <strong>Administrator</strong> and <strong>Resident</strong>. Card UIDs can be copied; roles identify an enrollment and do not replace the administrator password. No door/relay action or browser login is triggered by a scan.</p>
-<p>{{ management.enrollment_message }}</p>
-{% if management.enrollment_active %}<p><strong>Device confirmation:</strong> {{ operation_label }}. {{ management.outcome }}</p>{% endif %}<p>Last observed scan: {{ management.last_scan or 'None observed in this session' }}{% if management.last_scan_age is not none %} · {{ management.last_scan_age }} seconds ago{% endif %}.</p>
+<h2>{{ _('RFID cards and roles') }}</h2>
+{% if not basic or (not management.can_enroll and not management.enrollment_active) %}
+<p class="notice" data-enrollment-hint{% if management.can_enroll or management.enrollment_active %} hidden{% endif %}>{{ _('Enrollment needs fresh telemetry and confirmed reader-arming support.') }} <a href="{{ nav_url('system') }}">{{ _('Check the system connection') }}</a> {{ _('before scanning a new card.') }}</p>
+{% endif %}
+<p>{{ _('Roles:') }} <strong>{{ _('Caretaker') }}</strong> {{ _('and') }} <strong>{{ _('Resident') }}</strong>{{ _('. Card UIDs can be copied; roles identify an enrollment and do not replace the caretaker password. No door/relay action or browser login is triggered by a scan.') }}</p>
+<p data-enrollment-status data-phase="{{ management.enrollment_phase or '' }}" role="status">{{ _(management.enrollment_message) }}</p>
+{% if not basic or management.enrolled_card_id is not none %}
+<p><a class="button-link" data-enrollment-card href="{{ nav_url('management.cards', card=management.enrolled_card_id) }}{% if management.enrolled_card_id is not none %}#card-{{ management.enrolled_card_id }}{% endif %}"{% if management.enrolled_card_id is none %} hidden{% endif %}>{{ _('Open enrolled card settings') }}</a></p>
+{% endif %}
+{% if management.enrollment_active %}<p><strong>{{ _('Device confirmation:') }}</strong> {{ _(operation_label) }}. {{ _(management.outcome) }}</p>{% endif %}<p>{{ _('Last observed scan:') }} {% if management.last_scan_role %}{{ management.last_scan }} ({{ _('Caretaker' if management.last_scan_role == 'administrator' else 'Resident') }}){% else %}{{ _(management.last_scan or 'None observed in this session') }}{% endif %}{% if management.last_scan_age is not none %} · {{ management.last_scan_age }} {{ _('seconds ago') }}{% endif %}.</p>
 <form action="{{ nav_url(request.endpoint) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="enroll">
-<p><label for="card_label">New card label</label> <input id="card_label" name="label" maxlength="64"></p>
-<p><label for="card_role">Role</label> <select id="card_role" name="role"><option value="resident">Resident</option><option value="administrator">Administrator</option></select></p>
-<p><input type="submit" value="Start 60-second enrollment"{% if not management.can_enroll %} disabled{% endif %}></p></form>
-<form action="{{ nav_url(request.endpoint) }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="cancel_enrollment"><input type="submit" value="Cancel enrollment"></p></form>
+<p><label for="card_label">{{ _('New card label') }}</label> <input id="card_label" name="label" maxlength="64"></p>
+<p><label for="card_role">{{ _('Role') }}</label> <select id="card_role" name="role"><option value="resident">{{ _('Resident') }}</option><option value="administrator">{{ _('Caretaker') }}</option></select></p>
+<p><input type="submit" data-enrollment-start value="{{ _('Start 60-second enrollment') }}"{% if not management.can_enroll %} disabled{% endif %}></p></form>
+<form action="{{ nav_url(request.endpoint) }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="cancel_enrollment"><input type="submit" data-enrollment-cancel value="{{ _('Cancel enrollment') }}"{% if not management.enrollment_active %} disabled{% endif %}></p></form>
 {% for card in management.cards %}
-<h3>Card {{ card.id }} · {{ card.label }}</h3>
-<p>Resident sign-in: <strong>card-{{ card.id }}</strong> · PIN {{ 'configured' if card.pin_configured else 'not configured' }}. A new ordinary scan plus PIN is required; enrollment itself does not sign in.</p>
-<form action="{{ nav_url(request.endpoint) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="set_card_pin"><input type="hidden" name="card_id" value="{{ card.id }}"><p><label for="pin_{{ card.id }}">New resident PIN (6–12 digits)</label><input id="pin_{{ card.id }}" name="pin" type="password" maxlength="12" autocomplete="off"><input type="submit" value="Set resident PIN"></p></form>
+<h3 id="card-{{ card.id }}">{{ _('Card') }} {{ card.id }} · {{ card.label }}</h3>
+<p>{{ _('Resident sign-in:') }} <strong>card-{{ card.id }}</strong> · PIN {{ _('configured' if card.pin_configured else 'not configured') }}{{ _('. A new ordinary scan plus PIN is required; enrollment itself does not sign in.') }}</p>
+<form action="{{ nav_url(request.endpoint) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="set_card_pin"><input type="hidden" name="card_id" value="{{ card.id }}"><p><label for="pin_{{ card.id }}">{{ _('New resident PIN (6–12 digits)') }}</label><input id="pin_{{ card.id }}" name="pin" type="password" maxlength="12" autocomplete="off"><input type="submit" value="{{ _('Set resident PIN') }}"></p></form>
 
 <form action="{{ nav_url(request.endpoint) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="update_card"><input type="hidden" name="card_id" value="{{ card.id }}">
-<p><label for="label_{{ card.id }}">Label</label> <input id="label_{{ card.id }}" name="label" value="{{ card.label }}" maxlength="64">
-<label for="role_{{ card.id }}">Role</label> <select id="role_{{ card.id }}" name="role"><option value="resident"{% if card.role == 'resident' %} selected{% endif %}>Resident</option><option value="administrator"{% if card.role == 'administrator' %} selected{% endif %}>Administrator</option></select> <input type="submit" value="Save card"></p></form>
-<form action="{{ nav_url(request.endpoint) }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="delete_card"><input type="hidden" name="card_id" value="{{ card.id }}"><label><input type="checkbox" name="confirm_delete" value="yes"> Confirm deletion of this card</label> <input type="submit" value="Delete card"></p></form>
-{% else %}<p>No enrolled cards.</p>{% endfor %}
-<p>Cards and Pi corrections are saved privately on the Pi. Raw UIDs are neither displayed nor stored in this registry. Card entries can be edited/deleted without scanning them again.</p>
+<p><label for="label_{{ card.id }}">{{ _('Label') }}</label> <input id="label_{{ card.id }}" name="label" value="{{ card.label }}" maxlength="64">
+<label for="role_{{ card.id }}">{{ _('Role') }}</label> <select id="role_{{ card.id }}" name="role"><option value="resident"{% if card.role == 'resident' %} selected{% endif %}>{{ _('Resident') }}</option><option value="administrator"{% if card.role == 'administrator' %} selected{% endif %}>{{ _('Caretaker') }}</option></select> <input type="submit" value="{{ _('Save card') }}"></p></form>
+<form action="{{ nav_url(request.endpoint) }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="delete_card"><input type="hidden" name="card_id" value="{{ card.id }}"><label><input type="checkbox" name="confirm_delete" value="yes"> {{ _('Confirm deletion of this card') }}</label> <input type="submit" value="{{ _('Delete card') }}"></p></form>
+{% else %}<p>{{ _('No enrolled cards.') }}</p>{% endfor %}
+<p>{{ _('Cards and Pi corrections are saved privately on the Pi. Raw UIDs are neither displayed nor stored in this registry. Card entries can be edited/deleted without scanning them again.') }}</p>
 {% endif %}
 </section>
 {% endblock %}

@@ -67,8 +67,8 @@ class Device:
 
 
 class SystemFlowTests(unittest.TestCase):
-    def wait_until(self, predicate):
-        deadline = time.monotonic() + 8
+    def wait_until(self, predicate, *, timeout=8):
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if predicate():
                 return
@@ -96,7 +96,7 @@ class SystemFlowTests(unittest.TestCase):
                         event['enrollment_id'] = device.enrollment_id
                         device.enrollment_id = None
                     self.emit('event', event)
-                if time.monotonic() - device.last > .15:
+                if device.mode != 'silent' and time.monotonic() - device.last > .15:
                     device.last = time.monotonic()
                     self.emit('telemetry', device.telemetry())
             def command(self, target, payload):
@@ -172,13 +172,29 @@ class SystemFlowTests(unittest.TestCase):
             try:
                 start_application()
                 self.wait_until(lambda: state()['system']['stage'] == 'firmware')
-                self.assertIn('Sensor firmware is required', request('/system?view=modern', authenticated=True))
+                self.assertIn('Este necesar firmware-ul de senzori', request('/system?view=modern', authenticated=True))
                 self.assertEqual(state()['sensors']['gas_raw']['value'], None)
                 self.assertEqual(device.commands, [])
                 device.mode = 'sensor'
                 device.incoming.put({'type': 'boot', 'ts': 0})
                 self.wait_until(lambda: runtime.management.snapshot()['firmware'] == 'iot-2')
                 self.assertEqual(state()['system']['stage'], 'receiving')
+                device.mode = 'silent'
+                self.wait_until(lambda: state()['system']['stage'] == 'stale', timeout=12)
+                self.wait_until(lambda: runtime.management.snapshot()['firmware'] is None)
+                self.assertTrue(state()['transport']['broker_connected'])
+                self.assertEqual(device.commands, ['INFO'])
+                self.assertFalse(state()['device_check']['can_check'])
+                device.mode = 'sensor'
+                self.wait_until(lambda: runtime.management.snapshot()['firmware'] == 'iot-2')
+                self.assertEqual(state()['system']['stage'], 'receiving')
+                self.assertEqual(device.commands, ['INFO', 'INFO'])
+                self.assertEqual(state()['device_check']['firmware'], 'iot-2')
+                self.assertTrue(state()['device_check']['can_check'])
+                link_events = json.loads(request('/api/history?kind=link', authenticated=True))['events']
+                telemetry_edges = [event['value'] for event in link_events if event['key'] == 'arduino_telemetry']
+                self.assertEqual(telemetry_edges, ['receiving', 'stale', 'receiving'])
+                self.assertIn('Pachete de măsurători Arduino', request('/history?kind=link', authenticated=True))
                 html = request('/manage/sensors?view=basic', authenticated=True)
                 self.assertIn('basic.css', html)
                 self.assertNotIn('<script', html)
@@ -193,9 +209,13 @@ class SystemFlowTests(unittest.TestCase):
                 self.assertEqual(runtime.management.snapshot()['operation']['status'], 'confirmed')
                 request('/manage/cards?view=modern', {'csrf': csrf, 'action': 'enroll', 'label': 'Test resident', 'role': 'resident'}, True)
                 self.wait_until(lambda: runtime.management.snapshot()['enrollment_phase'] == 'armed')
+                self.assertEqual(state()['device_check']['enrollment']['phase'], 'armed')
+                self.assertIsNone(state()['device_check']['enrollment']['card_id'])
                 device.incoming.put({'type': 'rfid', 'ts': 2000, 'uid': '01020304'})
                 self.wait_until(lambda: len(runtime.management.snapshot()['cards']) == 1)
                 card_id = runtime.management.snapshot()['cards'][0]['id']
+                self.assertEqual(state()['device_check']['enrollment']['card_id'], card_id)
+                self.assertIn(f'id="card-{card_id}"', request('/manage/cards', authenticated=True))
                 request('/manage/cards?view=modern', {'csrf': csrf, 'action': 'update_card', 'card_id': card_id,
                         'label': 'Test administrator', 'role': 'administrator'}, True)
                 request('/manage/cards?view=modern', {'csrf': csrf, 'action': 'set_card_pin', 'card_id': card_id,
@@ -203,6 +223,7 @@ class SystemFlowTests(unittest.TestCase):
                 device.incoming.put({'type': 'rfid', 'ts': 3000, 'uid': '01020304'})
                 self.wait_until(lambda: bool(runtime.management.residents._scans))
                 console = request('/console/account?view=basic', resident=True)
+                self.assertNotIn('device_check', json.loads(request('/api/state', resident=True)))
                 console_csrf = FormToken(console).token
                 self.assertIn('Test administrator', console)
                 request('/console/account?view=basic', {'csrf': console_csrf, 'action': 'arm'}, resident=True)

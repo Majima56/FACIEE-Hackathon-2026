@@ -32,12 +32,15 @@ class DemoWorker(Thread):
                     self.state.on_sensor_event(event)
                     if self.home:
                         self.home.consume(event, 0)
-                self.state.publish_vision(VisionResult(
+                result = VisionResult(
                     source="Synthetic demo",
                     hand_signals=(HandSignal("Open palm", 0.94),) if phase == 1 else (),
                     possible_fall=phase == 3,
                     people_count=(0, 1, 2, 1)[phase],
-                ))
+                )
+                self.state.publish_vision(result)
+                if self.home:
+                    self.home.consume_vision(result)
                 tick += 1
                 if self.home:
                     self.home.tick()

@@ -84,7 +84,7 @@ class ResidentAccessTests(unittest.TestCase):
         self.home.tick()
         self.assertEqual(self.home.snapshot()['actions'][-1]['status'], 'blocked')
         response = self.client.get('/console/account', headers=self.headers())
-        self.assertIn('Blocked', response.text)
+        self.assertIn('Blocată', response.text)
         response = self.client.post('/console/account', data={'csrf': csrf, 'action': 'reset_gas'}, headers=self.headers())
         self.assertEqual(response.status_code, 400)
 
@@ -101,7 +101,7 @@ class ResidentAccessTests(unittest.TestCase):
         csrf = FormToken(response.text).token
         response = self.client.post('/console/account', data={'csrf': csrf, 'action': 'pin', 'pin': '654321', 'confirm_pin': '654321'}, headers=self.headers())
         self.assertEqual(response.status_code, 200)
-        self.assertIn('PIN changed', response.text)
+        self.assertIn('PIN-ul a fost schimbat', response.text)
         self.assertEqual(self.client.get('/console/account', headers=self.headers()).status_code, 401)
         self.scan()
         self.assertEqual(self.client.get('/console/account', headers=self.headers('654321')).status_code, 200)

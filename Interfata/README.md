@@ -1,11 +1,78 @@
 # Smart-home application and operator workflow
 
+## Browser language and caretaker sign-in
+
+Romanian (Română) is the default in the main interface and first-run setup.
+Choose **English** to switch, or open a page with `?lang=en`. The selection is
+kept in the browser and applies to live dashboard labels. The basic view also
+preserves the choice as you navigate without JavaScript.
+
+Use `caretaker` with the password you set during initialization. Existing
+`admin` sign-ins and saved Caretaker/Resident card permissions are compatible.
+The Caretaker card and the password-only Caretaker account keep their separate
+permissions.
+
+## LAN and web access
+
+### Test from another device on a trusted LAN
+
+Use the Pi's private IP address with the opt-in LAN mode:
+
+```fish
+py-ml main.py --iot-device --management-config ~/.config/faciee-demo/management.json --host 0.0.0.0 --lan-http
+```
+
+Open `http://PI_PRIVATE_IP:5000/` and enter your credentials. This mode requires
+the private IP in the URL and checks the client's direct network address.
+HTTP carries passwords, sessions and readings without encryption. Use this mode
+on a trusted lab or home LAN during testing. The normal public access mode uses
+HTTPS.
+
+### HTTPS for regular network access
+
+Users open the site's HTTPS link in their regular browser and sign in. The site
+operator configures DNS and a certificate issued by a publicly trusted CA. The
+same hostname can resolve to the Pi's private address for LAN-only access.
+Personal devices need no certificate installation, browser exception, or SSH
+configuration. The certificate and private key stay on the Pi or its HTTPS proxy.
+For direct TLS on the Pi, store the key outside the checkout with owner-only
+permissions and pass the full PEM chain to `--tls-cert`.
+
+After initializing management once, set these two variables to the paths of
+the certificate and key already issued for your hostname. The app loads those
+files at startup. Certificate issuance is a separate step.
+
+```fish
+set cert /path/to/issued/fullchain.pem
+set key /path/to/issued/privkey.pem
+py-ml main.py --iot-device --management-config ~/.config/faciee-demo/management.json --host 0.0.0.0 --tls-cert "$cert" --tls-key "$key"
+```
+
+Replace the example paths with your certificate and key. Browse to
+`https://<certificate-hostname>:5000/` from a phone or computer and sign in.
+An IP-address URL requires that IP in the certificate's IP subject alternative
+names. A bind address only controls listening interfaces. The app requires HTTPS
+on network binds and retains loopback HTTP for local development and setup.
+Remote caretaker access uses the caretaker password. Resident access uses the
+same registered card scan at the home reader plus PIN on any HTTPS client.
+After sign-in, the session permits dashboard and console access for up to 15
+minutes. A fresh scan is required for a new resident sign-in.
+
+For internet access, the site's DNS, certificate renewal and ingress need to
+be configured separately. Keep the development listener behind the site's
+HTTPS reverse proxy. Use HTTPS from the proxy to a loopback app listener and
+configure the proxy to verify the app certificate. This keeps Flask's HTTPS
+check independent of client-supplied forwarding headers. Private browser data
+and administrative routes still require authentication. The CLI starts the
+Werkzeug development server. The public deployment and production server
+lifecycle remain site configuration.
+
 A manually run demo for inspiration, not the final application or a persistent
 service. It uses two Flask views over one RAM cache. `main.py` in the
 repository root owns startup and data workers; `Interfata/app.py` only serves
 cached state. Importing the application never contacts the IoT service, opens serial, starts a camera or
 runs inference. The dashboard is read-only and authenticated for real data. System management
-uses the existing administrator password and private Pi-side storage. See the
+uses the existing caretaker password and private Pi-side storage. See the
 [current RC1 integration contract](../docs/RC1-integration.md); historical
 sections below may describe older public-dashboard or Basic-only behavior.
 
@@ -92,15 +159,41 @@ The acquisition worker also evaluates the shared software observations and
 logical policies; physical actions remain blocked. Ctrl+C/SIGTERM stop producers. The demo remains manually run
 at `~/Hackathon/2026/scripts/demo/`; models remain at `~/Hackathon/2026/models/`.
 
-`--port` changes the default 5000. `--host` changes the loopback bind; deliberately
-select an authorized development interface for device access. Browser selection
-provides presentation only, never authorization. Network publication, TLS and
-application access policy are still unresolved. The included Flask server is
-for development; no production deployment model is selected here. The previous
-demo-specific service/drop-in instructions were withdrawn. Existing kiosk,
-firewall and SSH settings are unchanged.
+`--port` changes the default 5000. `--host` changes the listening interface.
+Network binds require the certificate and key described above. Browser selection
+changes only presentation. The included Flask server is for development and
+the production deployment model is still open.
 
 ## Browser behavior
+
+If the Device page shows stale measurements and a timed-out firmware check,
+run `py-ml main.py --iot-diagnose` on the Pi. This reads three snapshots from
+the installed service over six seconds and prints gateway connectivity, the
+packet classification and the age of the last accepted measurement packet.
+It sends no command to the Arduino and excludes raw sensor payloads and RFID
+identifiers. The Device page shows this packet age separately from sample age.
+History records when live Arduino packets start, go stale, and resume under
+the Connection filter. Broker connection changes stay separate so the history
+can show an Arduino outage even when the Pi keeps its broker connection.
+
+If the Arduino stops publishing while the broker stays connected, the app
+clears the previous device capability confirmation and cancels any in-progress
+enrollment. When live packets return, it checks firmware again with `INFO`.
+It does not replay a pending change or repeat a sampling restore already
+attempted in the same session. Gateway snapshots can populate the display,
+while resident scan evidence, automatic checks and household policy inputs
+require live events.
+
+In modern browsers, Overview, System and Device refresh their status from the
+same cached state endpoint. The Device page updates firmware confirmation and
+the result of a queued check without navigating away. Command results in the
+API are restricted to caretakers. The basic view retains its manual refresh.
+
+On RFID cards, wait for the reader to confirm it is armed before scanning.
+Modern browsers show that confirmation and the enrollment result on the page.
+After the card is saved, **Open enrolled card settings** jumps to its PIN and
+role controls. The app preserves any form you are editing until you follow
+that link. In the basic view, use **Refresh** to see those updates.
 
 If the IoT source stays at **Waiting for data**, the backend may be connected to
 the broker while receiving no usable sensor payload. The dashboard now displays
@@ -221,7 +314,7 @@ cross-compilation is needed for this UI scaffold.
 ## System management (source implementation, target checks pending)
 
 The user requested sensor setup/checks/corrections/parameters and RFID enrollment,
-deletion and role assignment, selecting **Administrator** and **Resident** only.
+deletion and role assignment, selecting **Caretaker** and **Resident** only.
 This adds `/manage` to the same Flask app; no second server/service is started.
 Both browser presentations share the same application shell/navigation. Management
 uses server-rendered HTML, labels, tables and normal forms with no JavaScript;
@@ -234,11 +327,11 @@ Create a private configuration once **on the Pi**, from the demo root:
 py-ml main.py --init-management ~/.config/faciee-demo/management.json
 ```
 
-This prompts twice for an administrator password of 12–256 characters (not in
+This prompts twice for an caretaker password of 12–256 characters (not in
 argv/history). It creates a private directory (0700) and JSON file (0600) containing
 a PBKDF2 password hash and a random application secret. It never overwrites an
 existing file or touches the IoT keys. Choose a new private subdirectory if the
-existing directory is not private. No default administrator password exists.
+existing directory is not private. No default caretaker password exists.
 
 Then launch the same demo:
 
@@ -247,7 +340,7 @@ py-ml main.py --iot-device esp8266-01 --management-config ~/.config/faciee-demo/
 ```
 
 Add `--vision` if needed. Open `http://127.0.0.1:5000/manage`; the browser prompts
-for username **admin** and the password you chose. With no config, management
+for username **caretaker** and the password you chose. With no config, management
 returns setup instructions and no write access. The ordinary dashboard still
 works without management configuration.
 
@@ -295,9 +388,9 @@ the kiosk account, repository, public directory or another user.
   then scan the card and refresh. Only a new, recent live scan after arming can
   enroll. Reconnect/boot/history discontinuity cancels enrollment. The registry
   can hold 256 cards; duplicate scans do not create duplicate entries. Labels and
-  Administrator/Resident roles can be changed, and deletion requires its checkbox.
+  Caretaker/Resident roles can be changed, and deletion requires its checkbox.
   A scanned UID identifies a registered role but grants no management session or
-  physical access; administrator password authentication remains required.
+  physical access; caretaker password authentication remains required.
 
 The private database is beside the config, named `management.sqlite3` when the
 config is `management.json`. It is created 0600. Cards are stored as keyed HMACs
@@ -361,7 +454,7 @@ an HTTP handler.
 ## Resident console and household policies — 2026-12-10
 
 The user selected **card plus a resident PIN**. In RFID cards, enroll a card, choose
-Administrator or Resident, then set its PIN (6–12 digits). Give the cardholder its
+Caretaker or Resident, then set its PIN (6–12 digits). Give the cardholder its
 opaque sign-in name, such as `card-1`; this is the registry ID, not the UID.
 Enrollment scans do not authenticate. Scan the card again normally, open
 `/console`, and follow Sign in within 60 seconds. In the browser's Basic prompt,
@@ -373,7 +466,7 @@ ten failed PIN attempts per minute. Logout requires a fresh scan for a new
 session, though browsers may retain Basic credentials. Card deletion or PIN
 change revokes access; role/label changes apply on the next request. PINs use
 salted PBKDF2 hashes and never travel to Arduino. A resident may change its own
-PIN, arm/disarm the logical intruder alarm and request door access. Administrator
+PIN, arm/disarm the logical intruder alarm and request door access. Caretaker
 cards may also request software gas-alert reset. Full device/registry
 administration always uses the separate `admin` password.
 
@@ -400,15 +493,15 @@ No pending command, physical output state or actuation is restored at restart.
 
 The CLI initialization shown above remains supported. Alternatively, launch
 `py-ml main.py --setup-web ~/.config/faciee-demo/management.json`, open localhost
-port 5000 and enter the printed code plus a new administrator password. Stop the
+port 5000 and enter the printed code plus a new caretaker password. Stop the
 setup process and run the main app with `--management-config` afterwards. There
 is no second operator setup JSON. Existing main-only users must deliberately
-initialize the administrator configuration and enroll their card/PIN again.
+initialize the caretaker configuration and enroll their card/PIN again.
 
 Open Overview, System or History and sign in as `admin` with its password or
 locally with a fresh registered card scan and its `card-ID`/PIN. Dillo native
 Basic remains available; form sign-in requires cookies. Full device/registry
-management is password-only. Resident/Administrator card household permissions
+management is password-only. Resident/Caretaker card household permissions
 remain unchanged. Browser cookie logout clears the session; Basic credentials
 may remain cached. Real data is not accessible without setup/authentication.
 
@@ -421,3 +514,78 @@ Use `/history` or `/api/history?kind=gas&limit=100&before=ID`; the cursor is exc
 No UID, PIN or camera frame is stored. Policy and action outcomes are not physical
 actuator confirmations. History and actual Dillo authentication still need target
 verification.
+
+## Automations, emergency help and notifications — 2026-12-11
+
+Caretaker pages (admin password): **Automations** (`/manage/automation`) sets the
+thermostat thresholds, hysteresis, presence window, motion lighting and the
+emergency/lights-off gestures; **Notifications** (`/manage/notifications`) sets the
+webhook URL, e-mail (SMTP) contacts, message language and whether low-importance
+messages are sent, shows the last delivery result per channel and sends a test.
+**Household** additionally shows the gas/alarm start-up parameters (read-only) and
+offers “Send emergency alert”, “Acknowledge emergency” and lights on/off. The
+resident console offers “I need help now”, acknowledgement and lights on/off.
+Overview (modern and basic) shows emergency, logical alarm, presence, thermostat
+and lights cards; the modern view updates them with the existing polling.
+
+Webhook payload (POST, `application/json`):
+
+```json
+{"source": "hearth", "event": "emergency_help", "importance": "high", "alarm": true,
+ "title": "…", "message": "…", "data": {"source": "gesture"}, "time": "2026-12-11T12:00:00+00:00"}
+```
+
+Events: `emergency_help`, `emergency_acknowledged`, `intrusion_alert`, `gas_alert`,
+`possible_fall` (high); `heating_on/off`, `cooling_on/off`, `lights_on/off` (low);
+`test`. Gestures require `--vision`. Thermostat and lights are logical states;
+no heater, fan, window or lamp output is configured.
+
+## Hearth-Berry name and warm theme — 2026-12-11
+
+The interface is named **Hearth-Berry**. Only user-visible text changed (titles,
+logo, Basic-auth realm, e-mail subject/body, webhook `source: "hearth-berry"` and
+User-Agent, firmware ZIP name). Internal identifiers are unchanged on purpose:
+cookies (`hearth_session`, `hearth_language`, `hearth_login_csrf`) and the history
+path `~/.local/state/hearth/history.db`, so existing sessions and history remain.
+
+`dashboard.css` (modern browsers) uses a berry/honey/cream palette, the shield
+emblem `static/hearth-berry.svg`, a faint repeating `static/motif.svg` background
+and dashed "stitched" panel edges. `basic.css` (Dillo kiosk, designed for the
+800×480 7-inch display) uses only colours, solid/dashed borders, padding and font
+sizes; the brand bar and "knitted" ribbon are tables with DejaVu glyphs
+(⌂ ♥ ✿ ★ ❀ ❦ ✔), all present in fonts-dejavu-core 2.37. Status cells are coloured
+and keep their text label.
+
+## Colour themes for the modern view — 2026-12-11
+
+The modern view offers four choices from the **Theme** menu in the top bar
+(`Interfata/appearance.py`); the Dillo basic view is unaffected:
+
+| Id | Name (ro) | Character | Stylesheets |
+|---|---|---|---|
+| `auto` (default) | Automat | follows the device: Raspberry Hearth, or Evening Embers when dark is preferred | `dashboard.css` + `theme-ember.css` with `media="(prefers-color-scheme: dark)"` |
+| `berry` | Vatra cu zmeură | warm berry/honey/cream, motifs and stitched edges | `dashboard.css` |
+| `linen` | Birou de in | beige and pastel, muted teal accent, slate sidebar, no ornaments | `dashboard.css` + `theme-linen.css` |
+| `ember` | Jar de seară | warm near-black, softened light text, ember accents | `dashboard.css` + `theme-ember.css` |
+
+`?theme=<id>` on any GET sets the `hearth_theme` cookie (one year, HttpOnly,
+SameSite=Lax); unknown values are ignored. All colours in `dashboard.css` are
+custom properties; a theme file overrides only those (plus a few ornament rules in
+Linen), so new components must use the variables, not literal colours.
+
+The page declares `<meta name="color-scheme">` (`light dark` for Automatic, `only
+light` for the light themes, `dark` for Embers) and `<meta name="darkreader-lock">`.
+Because the application ships its own dark theme, these ask the browser's forced
+dark mode and the Dark Reader extension not to recolour it; extensions that ignore
+both hints can still alter it. Sign-out is a styled button in the same top bar.
+
+## Caretaker video page — 2026-12-11
+
+`/manage/vision` (nav "Video and AI", caretaker only) replaces the overview's AI
+observations section. Modern view: `vision.js` polls `/manage/vision/live` (cards
+plus the newest frame id and markers, about three times a second), loads
+`/manage/vision/frame.jpg?seq=<id>` and draws markers in an SVG layer. Each AI card
+is a switch (`data-marker-toggle`: `hands`, `people`, `fall`) for its marker layer;
+the state lives only in the page. Pause stops polling, and the server then stops
+keeping frames after 10 s. Marker colours (`--mark-*`) are the same in every theme
+so they stay recognisable on camera images. Basic view: text table only.

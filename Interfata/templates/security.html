@@ -1,14 +1,31 @@
 {% extends 'base.html' %}
-{% block title %}Household policies{% endblock %}
+{% block title %}{{ _('Household policies') }}{% endblock %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow">ADMINISTRATION</p><h1>Household policies</h1><p class="intro">Derived observations, decisions and action outcomes are separate.</p></div><a class="button-link" href="{{ nav_url('management.security') }}">Refresh</a></header>
-{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+<header class="page-header"><div><p class="eyebrow">{{ _('ADMINISTRATION') }}</p><h1>{{ _('Household policies') }}</h1><p class="intro">{{ _('Derived observations, decisions and action outcomes are separate.') }}</p></div><a class="button-link" href="{{ nav_url('management.security') }}">{{ _('Refresh') }}</a></header>
+{% if error %}<p class="notice" role="alert">{{ _(error) }}</p>{% endif %}
+{% if notice %}<p class="notice" role="status">{{ _(notice) }}</p>{% endif %}
 {% if home %}
-<section class="app-panel management-forms"><h2>Logical intruder alarm</h2><p>State: <strong>{{ home.alarm_state|capitalize }}</strong>. Motion input: {{ 'Known' if home.alarm_input_known else 'Unknown or stale' }}.</p>{% if home.arming_seconds is not none %}<p>Exit delay remaining: {{ home.arming_seconds }} seconds.</p>{% endif %}
-{% if home.storage_error %}<p class="notice">The current policy state could not be saved. Check private storage before restarting the app.</p>{% endif %}
-<p>{{ home.last_request or 'No household request in this session.' }}</p>
-{% for action, label in (('arm', 'Arm logical alarm'), ('disarm', 'Disarm logical alarm'), ('door', 'Request door access'), ('reset_gas', 'Reset software gas alert'), ('retry_save', 'Retry saving policy state')) %}<form action="{{ nav_url('management.security') }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="household"><input type="hidden" name="operation" value="{{ action }}"><input type="submit" value="{{ label }}"></p></form>{% endfor %}
-<p>Gas reset requires a fresh reading below the configured raw ADC reset level. These are experimental rules, not calibrated safety protection.</p></section>
-<section class="app-panel"><h2>Action outcomes</h2><p>Physical door, cutoff, ventilation and siren mappings are not configured. Unsupported outputs are blocked; the software does not claim that they operated.</p>{% with outcomes=home.actions %}{% include 'outcomes.html' %}{% endwith %}</section>
-{% else %}<section class="app-panel"><p>The household policy engine is not running. Start the integrated application with a sensor source.</p></section>{% endif %}
+<section class="app-panel management-forms"><h2>{{ _('Emergency help') }}</h2>
+{% if home.emergency.active %}<p class="notice" role="alert"><strong>{{ _('Help was requested') }}</strong> · {{ _('Source:') }} {{ _({'gesture': 'hand signal to the camera', 'resident': 'resident console', 'administrator': 'caretaker'}[home.emergency.source]) }} · {{ home.emergency.age_seconds|int }} {{ _('seconds ago.') }}</p>{% else %}<p>{{ _('No active emergency request.') }}</p>{% endif %}
+<p>{{ _('An emergency alert is sent with high importance to the webhook and e-mail contacts configured under Notifications. It does not call emergency services.') }}</p>
+{% for action, label in (('emergency', 'Send emergency alert'), ('acknowledge', 'Acknowledge emergency')) %}<form action="{{ nav_url('management.security') }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="household"><input type="hidden" name="operation" value="{{ action }}"><input type="submit" value="{{ _(label) }}"{% if action == 'acknowledge' and not home.emergency.source %} disabled{% endif %}></p></form>{% endfor %}</section>
+<section class="app-panel management-forms"><h2>{{ _('Logical intruder alarm') }}</h2><p>{{ _('State:') }} <strong>{{ _(home.alarm_state|capitalize) }}</strong>{{ _('. Motion input:') }} {{ _('Known' if home.alarm_input_known else 'Unknown or stale') }}.</p>{% if home.arming_seconds is not none %}<p>{{ _('Exit delay remaining:') }} {{ home.arming_seconds }} {{ _('seconds.') }}</p>{% endif %}
+{% if home.storage_error %}<p class="notice">{{ _('The current policy state could not be saved. Check private storage before restarting the app.') }}</p>{% endif %}
+<p>{{ _(home.last_request or 'No household request in this session.') }}</p>
+{% for action, label in (('arm', 'Arm logical alarm'), ('disarm', 'Disarm logical alarm'), ('door', 'Request door access'), ('reset_gas', 'Reset software gas alert'), ('retry_save', 'Retry saving policy state')) %}<form action="{{ nav_url('management.security') }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="household"><input type="hidden" name="operation" value="{{ action }}"><input type="submit" value="{{ _(label) }}"></p></form>{% endfor %}
+<p>{{ _('Gas reset requires a fresh reading below the configured raw ADC reset level. These are experimental rules, not calibrated safety protection.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Lights') }}</h2><p>{{ _('Logical state:') }} <strong>{{ _('On' if home.lights.state == 'on' else 'Off') }}</strong>{% if home.lights.manual_hold %} · {{ _('Held off until motion stops') }}{% endif %}.</p>
+{% for action, label in (('lights_on', 'Switch lights on'), ('lights_off', 'Switch lights off')) %}<form action="{{ nav_url('management.security') }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="household"><input type="hidden" name="operation" value="{{ action }}"><input type="submit" value="{{ _(label) }}"></p></form>{% endfor %}
+<p><a href="{{ nav_url('management.automation') }}">{{ _('Thermostat, motion lighting and gesture settings') }}</a></p></section>
+<section class="app-panel"><h2>{{ _('Policy parameters') }}</h2><p>{{ _('These values are set when the application starts (command-line options) and are shown here read-only.') }}</p>
+<table summary="{{ _('Gas and alarm policy parameters') }}"><tr><th scope="col">{{ _('Parameter') }}</th><th scope="col">{{ _('Value') }}</th></tr>
+<tr><th scope="row">{{ _('Gas high threshold (raw ADC)') }}</th><td>{{ home.parameters.gas_high }}</td></tr>
+<tr><th scope="row">{{ _('Gas reset level (raw ADC)') }}</th><td>{{ home.parameters.gas_low }}</td></tr>
+<tr><th scope="row">{{ _('Consecutive high samples') }}</th><td>{{ home.parameters.gas_consecutive }}</td></tr>
+<tr><th scope="row">{{ _('Gas cooldown') }}</th><td>{{ home.parameters.gas_cooldown|round(1) }} s</td></tr>
+<tr><th scope="row">{{ _('Gas alert reset') }}</th><td>{{ _('Caretaker reset required' if home.parameters.gas_manual_reset else 'Automatic after cooldown') }}</td></tr>
+<tr><th scope="row">{{ _('Alarm exit delay') }}</th><td>{{ home.parameters.arm_delay|round(1) }} s</td></tr>
+</table></section>
+<section class="app-panel"><h2>{{ _('Action outcomes') }}</h2><p>{{ _('Physical door, cutoff, ventilation and siren mappings are not configured. Unsupported outputs are blocked; the software does not claim that they operated.') }}</p>{% with outcomes=home.actions %}{% include 'outcomes.html' %}{% endwith %}</section>
+{% else %}<section class="app-panel"><p>{{ _('The household policy engine is not running. Start the integrated application with a sensor source.') }}</p></section>{% endif %}
 {% endblock %}

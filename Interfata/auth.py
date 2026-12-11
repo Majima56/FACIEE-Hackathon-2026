@@ -9,7 +9,8 @@ from threading import RLock
 import time
 
 from flask import g, request
-from Interfata.access import local_connection
+from Interfata.access import access_connection_allowed
+from core.management import CARETAKER_USERNAMES
 from core.residents import Resident
 
 COOKIE_NAME = 'hearth_session'
@@ -56,10 +57,10 @@ class SessionStore:
                 return None
         if client != original_client:
             return None
+        if not access_connection_allowed():
+            return None
         if identity.scope == 'admin':
             return identity
-        if not local_connection():
-            return None
         resident = identity.resident
         record = manager.card_credentials(resident.card_id)
         if not record or record['pin_hash'] != resident.credential_hash:
@@ -83,11 +84,11 @@ def client_key():
 
 
 def authenticate(manager, username, password, *, fresh=False):
-    if username == 'admin':
+    if not access_connection_allowed():
+        return 'invalid', None
+    if username in CARETAKER_USERNAMES:
         outcome = manager.authenticate(username, password)
         return outcome, Identity('admin') if outcome == 'ok' else None
-    if not local_connection():
-        return 'invalid', None
     outcome, resident = manager.residents.authenticate(username, password, client_key(), fresh=fresh)
     return outcome, Identity('resident', resident) if outcome == 'ok' else None
 
@@ -104,9 +105,9 @@ def resolve_identity(manager, sessions, *, scope=None):
         credentials = request.authorization
         if not credentials or credentials.type != 'basic' or not credentials.username:
             result = ('invalid', None)
-        elif scope == 'admin' and credentials.username != 'admin':
+        elif scope == 'admin' and credentials.username not in CARETAKER_USERNAMES:
             result = ('invalid', None)
-        elif scope == 'resident' and credentials.username == 'admin':
+        elif scope == 'resident' and credentials.username in CARETAKER_USERNAMES:
             result = ('invalid', None)
         else:
             result = authenticate(manager, credentials.username, credentials.password)

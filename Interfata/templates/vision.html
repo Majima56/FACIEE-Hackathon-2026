@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% set markers = {'hand_signals': 'hands', 'people_count': 'people', 'possible_fall': 'fall'} %}
+{% set marks = {'hand_signals': '✋', 'people_count': '◎', 'possible_fall': '◇'} %}
+{% block title %}{{ _('Video and AI') }}{% endblock %}
+{% block scripts %}{% if not basic %}<script src="{{ url_for('static', filename='vision.js') }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+{% if basic %}
+<h1>♥ {{ _('AI observations') }}</h1>
+<table summary="{{ _('Latest hand signals, possible fall indication and people count') }}">
+  <tr><th scope="col">{{ _('Feature') }}</th><th scope="col">{{ _('Reading') }}</th><th scope="col">{{ _('Status / age') }}</th></tr>
+  {% for item in dashboard.vision_cards %}
+  <tr{{ ' class=attention' if item.attention else '' }}><th scope="row">{{ item.title }}</th><td><strong>{{ item.value }}</strong><br>{{ item.detail }}</td><td class="st-{{ item.status }}">{{ item.status_label }}<br>{{ item.age }}</td></tr>
+  {% endfor %}
+</table>
+<p>{{ _('Source:') }} {{ dashboard.vision_source }}{{ _('. Fall indications are experimental; verify in person. Missing or stale data does not mean a person is safe.') }}</p>
+<p>{{ _('The live camera image is shown only in the modern browser view.') }}</p>
+{% else %}
+<header class="page-header"><div><p class="eyebrow">{{ _('CARETAKER') }}</p><h1>{{ _('Video and AI observations') }}</h1><p class="intro">{{ _('The latest camera image the AI analysed, with its detections drawn on top. Choose which markers to show.') }}</p></div>
+  <div class="header-actions"><span class="mode-label">{{ _('AI observations') }}: <strong id="vision-status">{{ dashboard.vision_label }}</strong></span><button type="button" data-feed-pause data-pause="{{ _('Pause video') }}" data-resume="{{ _('Resume video') }}">{{ _('Pause video') }}</button></div></header>
+<noscript><div class="notice">{{ _('The live image and markers need JavaScript. The detection values below are a snapshot.') }}</div></noscript>
+<section class="app-panel feed-panel" data-vision data-live-url="{{ url_for('management.vision_live', lang=language) }}"
+  data-login-url="{{ url_for('login', lang=language) }}"
+  data-live="{{ _('Live') }}" data-stale="{{ _('Not current') }}" data-paused="{{ _('Paused') }}" data-offline="{{ _('Connection lost') }}"
+  data-waiting="{{ _('Waiting for the next analysed image…') }}" data-no-camera="{{ _('Live vision is not running. Start the application with --vision to see the camera image.') }}"
+  data-person="{{ _('Person') }}" data-possible-fall="{{ _('Possible fall') }}" data-fall-offscreen="{{ _('Possible fall · person not in this image') }}"
+  data-age="{{ _('Image age: {seconds} s') }}">
+  <div class="feed-frame" data-feed-frame data-state="waiting">
+    <img class="feed-image" data-feed-image alt="{{ _('Latest analysed camera image with detection markers') }}" hidden>
+    <svg class="feed-overlay" data-feed-overlay aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+    <p class="feed-placeholder" data-feed-placeholder><span aria-hidden="true">◎</span>{{ _('Waiting for the next analysed image…') if camera else _('Live vision is not running. Start the application with --vision to see the camera image.') }}</p>
+    <span class="feed-badge" data-feed-badge role="status">{{ _('Connecting…') }}</span>
+  </div>
+  <p class="feed-meta"><span data-feed-age></span><span>{{ _('Images are kept only in memory while this page is open and are never recorded.') }}</span></p>
+</section>
+<section id="vision" aria-labelledby="vision-heading">
+  <div class="section-heading"><div><p class="eyebrow">{{ _('MARKERS ON THE IMAGE') }}</p><h2 id="vision-heading">{{ _('AI observations') }}</h2></div><span class="section-note" id="vision-source">{{ dashboard.vision_source }}</span></div>
+  <div class="vision-grid">{% for item in dashboard.vision_cards %}
+    <label class="reading-card vision-card toggle-card{{ ' attention' if item.attention else '' }}" data-card="{{ item.id }}" data-status="{{ item.status }}">
+      <input class="marker-toggle" type="checkbox" role="switch" checked data-marker-toggle="{{ markers[item.id] }}" aria-label="{{ _('Show markers on the image:') }} {{ item.title }}">
+      <span class="card-heading"><span class="card-title"><span class="sensor-mark" aria-hidden="true">{{ marks[item.id] }}</span>{{ item.title }}</span><span class="switch" aria-hidden="true"></span></span>
+      <span class="reading"><span data-field="value">{{ item.value }}</span> <span class="unit" data-field="unit">{{ item.unit }}</span></span>
+      <span class="card-detail" data-field="detail">{{ item.detail }}</span>
+      <span class="card-footer"><span class="status" data-field="status_label">{{ item.status_label }}</span><span class="legend legend-{{ markers[item.id] }}">{{ _('Markers') }}</span><span data-field="age">{{ item.age }}</span></span>
+    </label>{% endfor %}
+  </div>
+  <p class="vision-note">{{ _('Fall indications are experimental. A missing or stale result does not mean a person is safe.') }}</p>
+</section>
+{% endif %}
+{% endblock %}

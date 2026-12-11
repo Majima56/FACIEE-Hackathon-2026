@@ -1,6 +1,6 @@
-# FACIEE Smart Home
+# Hearth-Berry · FACIEE Smart Home
 
-An integrated Raspberry Pi / Arduino application for the FACIEE smart-home project.
+Hearth-Berry is an integrated Raspberry Pi / Arduino application for the FACIEE smart-home project.
 One Python runtime owns sensor acquisition, optional camera inference, cached state
 and the Flask interface. Local Dillo and modern browsers share the same backend,
 settings and device operations.
@@ -17,12 +17,14 @@ py-ml main.py --init-management ~/.config/faciee-demo/management.json
 py-ml main.py --iot-device --management-config ~/.config/faciee-demo/management.json
 ```
 
-Initialize once; it prompts for an administrator password and refuses to overwrite
+Initialize once; it prompts for a caretaker password and refuses to overwrite
 an existing configuration. Add `--vision` for the prepared camera models.
-Open `http://127.0.0.1:5000/`. Administration uses username `admin` and the password
+Open `http://127.0.0.1:5000/`. Caretakers sign in with username `caretaker` and the password
 you chose. The dashboard and APIs require authentication for real data.
-Remote administration needs HTTPS or an SSH tunnel; see
-[operation and recovery](Interfata/README.md).
+For direct access from phones and other computers, run the app with its HTTPS
+certificate and key. See the [LAN and web access instructions](Interfata/README.md#lan-and-web-access).
+
+The browser opens in Romanian. Select **English** to switch languages. The choice carries across pages and live updates. Existing `admin` sign-ins continue to work.
 
 The shared navigation provides:
 
@@ -33,7 +35,7 @@ The shared navigation provides:
 - **Device:** current firmware and confirmed command outcomes.
 - **Sensors:** raw readings, Pi reference corrections, sampling settings and their
   confirmed versus saved state.
-- **RFID cards:** explicit timed enrollment, Administrator/Resident roles, editing
+- **RFID cards:** explicit timed enrollment, Caretaker/Resident roles, editing
   and deletion, plus PIN setup. UID alone never grants web administration or physical access.
 - **Household:** protected logical alarm, experimental gas rules and action
   outcomes. Physical door/cutoff/ventilation requests remain blocked.

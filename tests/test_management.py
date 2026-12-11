@@ -1,6 +1,7 @@
 """Administration tests use private temporary files and fake device events only."""
 import base64
 import json
+import sqlite3
 import os
 from pathlib import Path
 import tempfile
@@ -112,7 +113,7 @@ class ManagementTests(unittest.TestCase):
         self.assertEqual(data['sensors']['temperature']['value'], 20)
         self.assertEqual(data['sensors']['temperature']['corrected_value'], 21.5)
         self.assertEqual(data['presentation']['sensor_cards'][0]['value'], '21.5')
-        self.assertIn('difference +20', data['presentation']['sensor_cards'][2]['detail'])
+        self.assertIn('diferență +20', data['presentation']['sensor_cards'][2]['detail'])
         restarted = Management(self.state, ManagementConfig.load(self.path), clock=lambda: self.now)
         self.assertEqual(restarted.settings()['gas_reference'], 180)
         self.assertEqual(self.manager.path.stat().st_mode & 0o777, 0o600)
@@ -235,24 +236,31 @@ class ManagementTests(unittest.TestCase):
             connected = True
             message = None
             event_age = 0
+            event_replayed = True
             count = 0
             def read_event(self):
                 self.count += 1
                 if self.count == 1:
+                    return {'type': 'gas', 'ts': 0, 'raw': 122}
+                self.event_replayed = False
+                if self.count == 2:
                     return {'type': 'gas', 'ts': 1, 'raw': 123}
                 worker.stop()
                 return {'type': 'info', 'id': sent[0][1], 'ts': 1, 'fw': 'iot-2',
                         'dht_ms': 2000, 'gas_ms': 1000, 'telemetry_ms': 2000}
             def send(self, command, command_id):
+                self.send_count = self.count
                 sent.append((command, command_id))
                 return {'ok': True}
             def close(self):
                 pass
-        worker = IoTWorker(state, reader_factory=lambda *a, **k: Reader(), management=manager)
+        reader = Reader()
+        worker = IoTWorker(state, reader_factory=lambda *a, **k: reader, management=manager)
         worker.start()
         worker.join(2)
         self.assertFalse(worker.is_alive())
         self.assertEqual([cmd for cmd, _ in sent], ['INFO'])
+        self.assertEqual(reader.send_count, 2)
         self.assertEqual(manager.snapshot()['firmware'], 'iot-2')
         self.assertEqual(state.snapshot()['sensors']['gas_raw']['value'], 123)
 
@@ -321,6 +329,8 @@ class ManagementTests(unittest.TestCase):
         self.assertTrue(self.manager.snapshot()['operation']['restoring'])
         self.manager.delivery(command_id, {'ok': False, 'delivery': 'unknown'})
         self.assertIsNone(self.manager.next_command())
+        self.manager.reset_session(telemetry_lost=True)
+        self.assertIsNone(self.manager.next_command())
         self.manager.check_device()
         self.confirm_info()
         self.assertIsNone(self.manager.next_command())
@@ -364,6 +374,18 @@ class ManagementTests(unittest.TestCase):
         self.scan()
         self.assertEqual(len(self.manager.snapshot()['cards']), 1)
         self.assertEqual(self.manager.snapshot()['operation']['status'], 'confirmed')
+
+    def test_enrollment_link_requires_a_saved_registry_record(self):
+        self.arm('Fixture card', 'resident')
+        with self.manager._db() as db:
+            db.execute("CREATE TRIGGER reject_fixture_card BEFORE INSERT ON cards "
+                       "BEGIN SELECT RAISE(FAIL, 'fixture write failure'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.scan()
+        snapshot = self.manager.snapshot()
+        self.assertEqual(snapshot['cards'], [])
+        self.assertIsNone(snapshot['enrolled_card_id'])
+        self.assertIn('card was not saved', snapshot['enrollment_message'])
 
     def test_enrollment_rejects_firmware_without_correlation_support(self):
         self.manager.check_device()

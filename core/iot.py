@@ -80,12 +80,20 @@ class IoTSensors:
         self.condition = 'unavailable'
         self.generation = 0
         self.event_age = 0
+        self.event_packet_age = 0
         self.event_replayed = False
         self.message = NO_SENSOR_RECORDS
         self._instance = None
         self._session = None
         self._after = 0
         self._pending = deque(maxlen=128)
+        self._measurements_received_at = None
+
+    @property
+    def telemetry_age(self):
+        """Age of the latest accepted measurement packet at the gateway."""
+        receipt = self._measurements_received_at
+        return None if receipt is None else max(0, self._wall_clock() - receipt)
 
     def _request(self, op, **fields):
         result = self._request_fn(op, socket_path=self.socket_path, timeout=self.timeout, **fields)
@@ -101,6 +109,7 @@ class IoTSensors:
         self.message = 'Local IoT API unavailable; read-only acquisition will retry.'
         self._instance = None
         self._pending.clear()
+        self._measurements_received_at = None
 
     def _records(self, records, *, replayed=False):
         for row in records:
@@ -146,16 +155,18 @@ class IoTSensors:
                 self.condition = 'incompatible'
                 self.message = 'IoT payload does not match the sensor schema; check the uploaded sketch.'
                 continue
-            self.message = None
-            if any(event['type'] in ('dht', 'gas', 'pir', 'relay', 'rfid') for event in events):
+            if any(event['type'] in ('dht', 'gas', 'pir', 'relay') for event in events):
                 self.condition = 'receiving'
+                self.message = None
+                self._measurements_received_at = max(received, self._measurements_received_at or 0)
             for event in events:
                 sample_age = ((event['ts'] - event['sample_ts']) & 0xFFFFFFFF) / 1000 if 'sample_ts' in event else 0
-                self._pending.append((event, received - sample_age, replayed))
+                self._pending.append((event, received, sample_age, replayed))
 
     def _snapshot(self):
         result = self._request('snapshot', device=self.device)
         self._pending.clear()
+        self._measurements_received_at = None
         self._instance, self._session = result['instance'], result['session']
         self._after = result['last_seq']
         self.connected = result['connected'] is True
@@ -185,8 +196,9 @@ class IoTSensors:
                         self._records(page['records'])
         if not self._pending:
             return None
-        event, received, self.event_replayed = self._pending.popleft()
-        self.event_age = max(0, self._wall_clock() - received)
+        event, received, sample_age, self.event_replayed = self._pending.popleft()
+        self.event_packet_age = max(0, self._wall_clock() - received)
+        self.event_age = self.event_packet_age + sample_age
         return event
 
     def send(self, command, command_id):
@@ -197,6 +209,23 @@ class IoTSensors:
 
     def close(self):
         self.invalidate()
+
+
+def probe_cache(device, *, socket_path=DEFAULT_SOCKET, samples=3, pause=time.sleep):
+    """Yield redacted snapshots from the service. Never publishes a command."""
+    last_receipt = None
+    for index in range(samples):
+        if index:
+            pause(3)
+        reader = IoTSensors(device, socket_path=socket_path)
+        reader.read_event()  # A new reader issues only a snapshot request.
+        age = reader.telemetry_age
+        receipt = reader._measurements_received_at
+        yield {'broker_connected': reader.connected, 'condition': reader.condition,
+               'measurement_packet_age_seconds': None if age is None else round(age, 1),
+               'new_measurement_packet': None if index == 0 else receipt is not None and receipt != last_receipt,
+               'detail': reader.message}
+        last_receipt = receipt
 
 
 class IoTWorker(Thread):
@@ -216,15 +245,24 @@ class IoTWorker(Thread):
     def run(self):
         reader = None
         generation = None
+        live_measurements = False
         try:
             while not self._stopping.is_set():
                 try:
                     if reader is None:
                         reader = self.reader_factory(self.device, socket_path=self.socket_path)
+                    if live_measurements and self.state.measurement_packets_stale():
+                        live_measurements = False
+                        self.state.notify_history(kind='link', key='arduino_telemetry', value='stale')
+                        if self.management:
+                            self.management.reset_session(telemetry_lost=True)
+                        if self.home:
+                            self.home.reset_inputs()
                     event = reader.read_event()
                     if generation != reader.generation:
                         self.state.set_connected(False)
                         generation = reader.generation
+                        live_measurements = False
                         if self.management:
                             self.management.reset_session()
                         if self.home:
@@ -232,20 +270,28 @@ class IoTWorker(Thread):
                     self.state.set_connected(reader.connected)
                     self.state.set_transport(available=getattr(reader, 'available', reader.connected),
                                              broker_connected=reader.connected,
-                                             condition=getattr(reader, 'condition', 'receiving'))
+                                             condition=getattr(reader, 'condition', 'receiving'),
+                                             telemetry_age=getattr(reader, 'telemetry_age', None))
                     self.state.set_link_message(reader.message)
                     if event is not None:
+                        replayed = getattr(reader, 'event_replayed', False)
+                        packet_age = getattr(reader, 'event_packet_age', reader.event_age)
                         if self.management and event.get('type') == 'boot':
                             self.management.reset_session()
-                        self.state.on_sensor_event(event, age_seconds=reader.event_age,
-                                                   replayed=getattr(reader, "event_replayed", False))
-                        if self.home:
+                        accepted = self.state.on_sensor_event(event, age_seconds=reader.event_age,
+                                                              replayed=replayed)
+                        if (accepted and not live_measurements and event.get('type') == 'gas'
+                                and not replayed and packet_age <= 2):
+                            live_measurements = True
+                            self.state.notify_history(kind='link', key='arduino_telemetry',
+                                                      value='receiving', age_seconds=packet_age)
+                        if self.home and (not replayed or event.get('type') == 'boot'):
                             self.home.consume(event, reader.event_age)
-                        if self.management:
+                        if self.management and not replayed:
                             try:
-                                # Cached scans must not start a new authenticated session.
-                                if event.get("type") != "rfid" or not getattr(reader, "event_replayed", False):
-                                    self.management.consume(event, reader.event_age)
+                                # Cache recovery restores display values only. A live packet
+                                # can trigger a read-only check, even if its ADC sample is older.
+                                self.management.consume(event, reader.event_age, packet_age=packet_age)
                             except sqlite3.Error:
                                 logging.error('Management storage unavailable; sensor acquisition continues')
                     if self.management:
@@ -268,6 +314,7 @@ class IoTWorker(Thread):
                     self.state.set_link_message('Local IoT API unavailable; read-only acquisition will retry.')
                     if reader is not None:
                         reader.invalidate()
+                    live_measurements = False
                     if self.management:
                         self.management.reset_session()
                     if self.home:

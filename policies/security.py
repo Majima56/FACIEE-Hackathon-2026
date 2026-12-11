@@ -13,7 +13,7 @@ class SecurityPolicy:
     @staticmethod
     def authorize(role, verified):
         if role not in ('administrator', 'resident') or not verified:
-            raise ValueError('A verified administrator or card-plus-PIN resident is required')
+            raise ValueError('A verified caretaker or card-plus-PIN resident is required')
 
     def request(self, operation, *, role, verified, now):
         self.authorize(role, verified)

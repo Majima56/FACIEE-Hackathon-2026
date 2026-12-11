@@ -37,7 +37,7 @@ class HistoryWebTests(unittest.TestCase):
         for index in range(55):
             self.state.on_sensor_event({"ts": index, "type": "pir", "motion": index % 2})
         response = self.client.get("/history")
-        self.assertIn("Older events", response.text)
+        self.assertIn("Evenimente mai vechi", response.text)
         rows = response.text.count("<tr>")
         self.assertLessEqual(rows, 52)
 
@@ -53,7 +53,7 @@ class HistoryWebTests(unittest.TestCase):
         client = app.test_client()
         response = client.get("/history")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("disabled", response.text)
+        self.assertIn("dezactivat", response.text)
         self.assertEqual(client.get("/api/history").status_code, 404)
 
     def test_history_output_is_escaped(self):

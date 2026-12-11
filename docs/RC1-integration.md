@@ -35,9 +35,10 @@ an SSH tunnel to loopback. Resident login uses a fresh ordinary registered scan
 within 60 seconds plus 6–12 digit PIN; an enrollment or recovery snapshot cannot
 satisfy that requirement. Browser session TTL: administrator 60 minutes, resident
 15 minutes. Native Basic fallback is retained for Dillo; browser credential
-caching is an unresolved operational concern. Remote administrator access needs
-actual HTTPS or SSH forwarding. No general remote resident password/PIN method
-has been added; this is a conservative choice pending team review. The anonymous
+caching is an unresolved operational concern. Both roles can sign in over HTTPS
+from another device. Resident access retains its registered scan plus PIN. The
+CLI supports a certificate and key for HTTPS and rejects plaintext network binds.
+The anonymous
 exception is explicitly synthetic local demo with no management config. Real data
 fails closed without configuration; `--demo` cannot use the real registry.
 
@@ -97,27 +98,37 @@ py-ml main.py --demo
 
 ## Verification and release gates
 
-- Completed in isolated Linux environment: state (11), household (8), history
-  (19), and host g++ application sketch simulation (1) passed, 39 tests total.
-- Full suite not executed: Flask, Werkzeug, pyserial and blinker unavailable in
-  this environment; fetching dependencies failed. Run the entire regression suite
-  with `python -m unittest discover -s tests -v` in an existing compatible
-  development environment before accepting the merge.
+- The updated RC1 workspace passed all 131 tests in the managed workstation
+  Python environment. The composed HTTP/Unix-socket workflow covers firmware
+  detection, telemetry silence and recovery without a broker reboot, sampling
+  restoration, correlated enrollment, caretaker/resident permissions and a
+  blocked door request. MQTT and Arduino are simulated in this test.
+- Chromium verified Romanian/English sign-in and live Overview, System and
+  Device updates. The System status recovered in place, the Device page showed
+  the confirmed firmware reply, and the basic view retained manual refresh.
+  The updated firmware compiled for Mega 2560 with dummy provisioning. These
+  checks do not replace a paired-board validation on the Pi.
+- User evidence from the older Pi application copy verifies LAN sign-in and
+  wireless sensor reports returning after an Arduino reboot. The user reported
+  that RFID presence was tested. That evidence does not verify physical card
+  enrollment, firmware confirmation, or sustained operation under RC1.
 - Review D40–D43 (including remote credential choice, administrator/card split,
   one-hour/15-minute cookie TTL, setup process and telemetry retention). Review
   `.gitignore` against the user's pre-existing untracked version; it was not in
   the uploaded Git bundle. Confirm that rejecting public real data and synthetic
   demo with management is acceptable.
-- Test real Dillo login, form and logout behavior; modern login, remote plaintext
-  denial, TLS/SSH, resident and administrator permission boundaries, fresh-card
-  replay rejection, session expiry/revocation, origin/CSRF checks and first-run
-  setup. Remote publication method still undecided; do not expose publicly.
+- Verify Dillo login, forms and logout on the Pi. Confirm LAN browser sign-in,
+  automatic firmware confirmation, fresh-card enrollment and resident sign-in
+  on the installed RC1 copy. Internet publication and production server setup
+  remain separate from the opt-in LAN test mode.
 - Validate actual Arduino AVR build/upload and existing pairing on target; physical
   PIR pin/voltage, DHT/MQ-2/relay/RFID behavior, safe outputs, sampling restore and
   reconnect; do not infer physical wiring or enable unsupported actuators.
 - Validate combined native vision, camera orientation, Pi 4 CPU/RAM, SD writes,
   data retention, storage failure, reboot and accessibility of controls. Fall/gas
   rules are experimental, not certified safety mechanisms.
-- No physical actuator mapping, siren/door/cutoff, external notifications, final
-  service deployment, public publication, release version/tag, or comprehensive
-  audit log is established by this draft.
+- No physical actuator mapping, siren/door/cutoff, final service deployment,
+  public publication, release version/tag, or comprehensive audit log is
+  established by this draft. Webhook/e-mail notifications, thermostat, motion
+  lighting and gestures were added on 2026-12-11 (D44–D46, see Progress); they
+  are tested on the workstation only and drive logical states, not outputs.

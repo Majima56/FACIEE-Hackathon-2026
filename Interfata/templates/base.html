@@ -1,33 +1,55 @@
 {% if basic %}<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">{% else %}<!doctype html>{% endif %}
-<html lang="en">
+<html lang="{{ language }}"{% if not basic %} data-theme="{{ theme }}"{% endif %}>
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Smart home{% endblock %} · Hearth</title>
+  <title>{% block title %}{{ _('Smart home') }}{% endblock %} · Hearth-Berry</title>
   <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='basic.css' if basic else 'dashboard.css') }}">
+  {% if not basic %}{# The page brings its own dark theme, so colour-inverting extensions and forced dark mode stay off. #}
+  <meta name="color-scheme" content="{{ themes[theme][3] }}">
+  <meta name="darkreader-lock">
+  {% if theme == 'auto' %}<link rel="stylesheet" href="{{ url_for('static', filename='theme-ember.css') }}" media="(prefers-color-scheme: dark)">
+  {% elif themes[theme][2] %}<link rel="stylesheet" href="{{ url_for('static', filename=themes[theme][2]) }}">{% endif %}{% endif %}
   {% block scripts %}{% endblock %}
 </head>
 <body>
-  <a class="skip-link" href="#content">Skip to content</a>
+  <a class="skip-link" href="#content">{{ _('Skip to content') }}</a>
   {% if basic %}
-  <p class="app-brand"><strong>Hearth · Smart home</strong></p>
+  {# Dillo 3.0.5: tables, colours, borders and DejaVu glyphs only (no images or modern layout). #}
+  <table class="brandbar" summary=""><tr>
+    <td class="brand-cell"><span class="brand-glyph">⌂</span> <strong>Hearth-Berry</strong> <span class="brand-heart">♥</span></td>
+    <td class="brand-tag">{{ _('Care and comfort at home') }}<br>{% for code, name in languages.items() %}{% if code == language %}<strong lang="{{ code }}">{{ name }}</strong>{% else %}<a lang="{{ code }}" hreflang="{{ code }}" href="{{ language_url(code) }}">{{ name }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+  </tr></table>
+  <table class="quilt" summary=""><tr>{% for glyph in '♥⌂✿★♥⌂✿★♥⌂✿★♥⌂✿★' %}<td class="q{{ loop.index0 % 4 }}">{{ glyph }}</td>{% endfor %}</tr></table>
   <p class="app-nav">
-    {% for item in navigation %}<a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>{{ item.label }}</a>{% if not loop.last %} | {% endif %}{% endfor %}
+    {% for item in navigation %}<a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>{{ _(item.label) }}</a> {% endfor %}
   </p>
   {% else %}
   <aside class="sidebar">
-    <a class="brand" href="{{ nav_url('index') }}" aria-label="Hearth home"><span class="brand-symbol" aria-hidden="true">⌂</span>hearth<span class="brand-dot">.</span></a>
-    <p class="brand-caption">Your home, connected.</p>
-    <nav aria-label="Main navigation">
-      {% for item in navigation %}<a class="nav-link{{ ' active' if item.active else '' }}" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
+    <a class="brand" href="{{ nav_url('index') }}" aria-label="{{ _('Hearth-Berry home') }}"><img class="brand-mark" src="{{ url_for('static', filename='hearth-berry.svg') }}" alt=""><span class="brand-name">hearth<span>-berry</span><span class="brand-dot">.</span></span></a>
+    <p class="brand-caption">{{ _('Care and comfort at home') }}</p>
+    <nav aria-label="{{ _('Main navigation') }}">
+      {% for item in navigation %}{% if item.note %}<a class="nav-link nav-switch{{ ' active' if item.active else '' }}" href="{{ item.url }}"><span><span class="switch-mark" aria-hidden="true">⇄</span> {{ _(item.label) }}</span><small class="switch-note">{{ _(item.note) }}</small></a>{% else %}<a class="nav-link{{ ' active' if item.active else '' }}" href="{{ item.url }}">{{ _(item.label) }}</a>{% endif %}{% endfor %}
     </nav>
-    <div class="sidebar-footer"><strong>Shared system state.</strong><p>Readings, setup and administration in one application.</p><a href="{{ view_switch_url }}">Basic browser view</a></div>
+    <div class="sidebar-footer"><span class="sidebar-motif" aria-hidden="true">♥ ⌂ ✿</span><strong>{{ _('Shared system state.') }}</strong><p>{{ _('Readings, setup and administration in one application.') }}</p><a href="{{ view_switch_url }}">{{ _('Basic browser view') }}</a></div>
   </aside>
   {% endif %}
   <main id="content">
-    {% if logout_token %}<form action="{{ nav_url('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ logout_token }}"><input type="submit" value="Sign out"></form>{% endif %}
+    {% if not basic %}<div class="topbar">
+      <details class="theme-picker"><summary><span class="swatch swatch-{{ theme }}" aria-hidden="true"></span>{{ _('Theme:') }} {{ _(themes[theme][0]) }}</summary>
+        <ul>{% for id, (name, character, sheet, scheme) in themes.items() %}
+          <li><a href="{{ theme_url(id) }}"{% if id == theme %} aria-current="true"{% endif %}><span class="swatch swatch-{{ id }}" aria-hidden="true"></span><span><strong>{{ _(name) }}</strong><small>{{ _(character) }}</small></span></a></li>{% endfor %}
+        </ul></details>
+      <p class="language-switch" aria-label="{{ _('Language') }}">
+      {% for code, name in languages.items() %}
+      {% if code == language %}<strong lang="{{ code }}">{{ name }}</strong>{% else %}<a lang="{{ code }}" hreflang="{{ code }}" href="{{ language_url(code) }}">{{ name }}</a>{% endif %}{% if not loop.last %} · {% endif %}
+      {% endfor %}
+      </p>
+      {% if logout_token %}<form class="signout" action="{{ nav_url('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ logout_token }}"><input type="submit" value="{{ _('Sign out') }}"></form>{% endif %}
+    </div>
+    {% elif logout_token %}<form action="{{ nav_url('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ logout_token }}"><input type="submit" value="{{ _('Sign out') }}"></form>{% endif %}
     {% block content %}{% endblock %}
-    <footer class="page-footer"><span>Hearth · Smart home</span><a href="{{ view_switch_url }}">{{ 'Modern browser view' if basic else 'Basic browser view' }}</a></footer>
+    <footer class="page-footer"><span>{% if basic %}❦ {% endif %}{{ _('Hearth-Berry · Smart home') }}{% if basic %} ❦{% endif %}</span>{% if basic %} &nbsp; {% endif %}<a href="{{ view_switch_url }}">{{ _('Modern browser view' if basic else 'Basic browser view') }}</a></footer>
   </main>
 </body>
 </html>

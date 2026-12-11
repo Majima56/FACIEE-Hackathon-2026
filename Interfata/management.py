@@ -1,11 +1,14 @@
 """Password-protected ordinary HTML management forms, no hardware work in HTTP."""
 import sqlite3
 
+from Interfata.localization import translate
 from flask import abort, Blueprint, redirect, render_template, request, Response, url_for, send_file
 from core.firmware import source_package
+from core.notifications import EVENT_IMPORTANCE, EVENT_TITLES, public_settings
+from sensors.gestures import EMERGENCY_CHOICES, GESTURE_LABELS
 from Interfata.system import system_view
 from Interfata.presentation import dashboard_view
-from Interfata.access import secure_connection, validate_form
+from Interfata.access import access_connection_allowed, validate_form
 from Interfata.auth import resolve_identity
 
 OPERATION_LABELS = {'idle': 'No request pending', 'queued': 'Queued', 'sending': 'Sending',
@@ -17,7 +20,7 @@ OPERATION_LABELS = {'idle': 'No request pending', 'queued': 'Queued', 'sending':
 OPERATION_LABELS['canceled'] = 'Canceled'
 
 
-def register_management(app, state, manager):
+def register_management(app, state, manager, feed=None):
     blueprint = Blueprint('management', __name__)
 
     @blueprint.before_request
@@ -25,13 +28,13 @@ def register_management(app, state, manager):
         if manager is None:
             return render_template('management_unconfigured.html'), 503
         # Never trust forwarding headers to turn plain remote HTTP into HTTPS.
-        if not secure_connection():
-            return Response('Management requires HTTPS or a localhost connection (for example an SSH tunnel).', status=403)
+        if not access_connection_allowed():
+            return Response(translate('Management requires HTTPS or a localhost connection (for example an SSH tunnel).'), status=403)
         outcome, identity = resolve_identity(manager, app.extensions['sessions'], scope='admin')
         if outcome == 'limited':
-            return Response('Too many failed logins. Retry in one minute.', status=429, headers={'Retry-After': '60'})
+            return Response(translate('Too many failed logins. Retry in one minute.'), status=429, headers={'Retry-After': '60'})
         if outcome != 'ok':
-            return Response('Administrator login required.', status=401,
+            return Response(translate('Caretaker login required.'), status=401,
                             headers={'WWW-Authenticate': 'Basic realm="Smart home management", charset="UTF-8"'})
         if request.method == 'POST':
             validate_form(manager.config.csrf)
@@ -41,7 +44,7 @@ def register_management(app, state, manager):
         notices = {'calibration': 'Reference corrections saved on the Pi.',
                    'check': 'Device check queued. The result appears when the Arduino replies.',
                    'intervals': 'Sampling change queued. Values are applied only after device confirmation.',
-                   'enroll': 'Enrollment started. Scan the card within 60 seconds, then refresh.',
+                   'enroll': 'Enrollment requested. Wait for the reader to be ready before scanning.',
                    'cancel_enrollment': 'Enrollment canceled.', 'update_card': 'Card registration updated.',
                    'delete_card': 'Card registration deleted.'}
         notices['set_card_pin'] = 'Resident PIN saved. Scan the card again before signing into the resident console.'
@@ -80,7 +83,7 @@ def register_management(app, state, manager):
             else:
                 target = ('management.sensors' if action in ('calibration', 'intervals') else
                           'management.index' if action == 'check' else 'management.cards')
-                return redirect(url_for(target, view=request.args.get('view'), notice=action), code=303)
+                return redirect(url_for(target, view=request.args.get('view'), lang=request.args.get('lang'), notice=action), code=303)
         try:
             view = manager.snapshot()
         except sqlite3.Error:
@@ -93,7 +96,7 @@ def register_management(app, state, manager):
                                dashboard=dashboard_view(snapshot),
                                raw_dashboard=dashboard_view(snapshot, corrected=False),
                                operation_label=OPERATION_LABELS[view['operation']['status']],
-                               system=system_view(snapshot, manager.system_snapshot()), section=section,
+                               system=system_view(snapshot, manager.system_snapshot(snapshot)), section=section,
                                page_title=titles[section][0], page_intro=titles[section][1],
                                notice=notices.get(request.args.get('notice')),
                                csrf=manager.config.csrf, error=error), 400 if error else 200
@@ -117,13 +120,108 @@ def register_management(app, state, manager):
             try:
                 if request.form.get('action') != 'household':
                     raise ValueError('Unknown household action')
-                manager.request_household_action(request.form.get('operation'))
+                operation = request.form.get('operation')
+                manager.request_household_action(operation)
             except ValueError as exc:
                 error = str(exc)
             else:
-                return redirect(url_for('management.security', view=request.args.get('view')), code=303)
+                return redirect(url_for('management.security', view=request.args.get('view'), lang=request.args.get('lang'),
+                                        notice='emergency' if operation == 'emergency' else None), code=303)
+        notice = manager.emergency_message() if request.args.get('notice') == 'emergency' else None
         return render_template('security.html', home=manager.home.snapshot() if manager.home else None,
-                               csrf=manager.config.csrf, error=error), 400 if error else 200
+                               csrf=manager.config.csrf, error=error, notice=notice), 400 if error else 200
+
+    def redirect_notice(endpoint, notice):
+        return redirect(url_for(endpoint, view=request.args.get('view'), lang=request.args.get('lang'),
+                                notice=notice), code=303)
+
+    @blueprint.route('/manage/automation', methods=['GET', 'POST'])
+    def automation():
+        error = None
+        if request.method == 'POST':
+            try:
+                if request.form.get('action') != 'automation':
+                    raise ValueError('Unknown automation action')
+                manager.save_automation(request.form)
+            except ValueError as exc:
+                error = str(exc)
+            except sqlite3.Error:
+                return Response(translate('Management storage unavailable. No success is confirmed.'), status=503)
+            else:
+                return redirect_notice('management.automation', 'saved')
+        try:
+            settings = manager.automation_settings()
+        except (sqlite3.Error, ValueError):
+            return Response(translate('Management storage unavailable.'), status=503)
+        if error:
+            # Re-display what was submitted so the caretaker can correct it.
+            settings = dict(settings, **{k: v for k, v in request.form.items() if k in settings})
+            for key in ('thermostat_enabled', 'away_requires_alarm', 'lights_enabled', 'gestures_enabled'):
+                settings[key] = request.form.get(key) == 'on'
+        notice = 'Automation settings saved. They apply at the next policy evaluation.' if request.args.get('notice') == 'saved' else None
+        return render_template('automation.html', settings=settings,
+                               home=manager.home.snapshot() if manager.home else None,
+                               emergency_choices=EMERGENCY_CHOICES, gesture_labels=GESTURE_LABELS,
+                               csrf=manager.config.csrf, error=error, notice=notice), 400 if error else 200
+
+    @blueprint.route('/manage/notifications', methods=['GET', 'POST'])
+    def notifications():
+        error = None
+        if request.method == 'POST':
+            action = request.form.get('action')
+            try:
+                if action == 'notifications':
+                    manager.save_notifications(request.form)
+                elif action == 'test_notification':
+                    manager.test_notification()
+                else:
+                    raise ValueError('Unknown notification action')
+            except ValueError as exc:
+                error = str(exc)
+            except sqlite3.Error:
+                return Response(translate('Management storage unavailable. No success is confirmed.'), status=503)
+            else:
+                return redirect_notice('management.notifications', 'test' if action == 'test_notification' else 'saved')
+        notices = {'saved': 'Contact settings saved on the Pi.',
+                   'test': 'Test notification queued. Refresh to see the delivery result.'}
+        return render_template('notifications.html', settings=public_settings(manager.notification_settings()),
+                               status=manager.notifier.snapshot() if manager.notifier else None,
+                               worker_running=bool(manager.notifier and manager.notifier.is_alive()),
+                               events=[(kind, EVENT_TITLES[kind], importance) for kind, importance in EVENT_IMPORTANCE.items()],
+                               csrf=manager.config.csrf, error=error,
+                               notice=notices.get(request.args.get('notice'))), 400 if error else 200
+
+    @blueprint.get('/manage/vision')
+    def vision():
+        snapshot = state.snapshot()
+        return render_template('vision.html', dashboard=dashboard_view(snapshot), camera=feed is not None)
+
+    @blueprint.get('/manage/vision/live')
+    def vision_live():
+        """Detection cards plus the newest analysed frame's id and markers (no image)."""
+        view = dashboard_view(state.snapshot())
+        frame = None
+        if feed is not None:
+            feed.request()
+            latest = feed.latest()
+            if latest is not None:
+                overlay = latest.overlay
+                frame = {'sequence': latest.sequence, 'age_seconds': round(feed.age(latest), 1),
+                         'url': url_for('management.vision_frame', seq=latest.sequence),
+                         'fall': overlay.get('fall'), 'people': overlay.get('people', []),
+                         'hands': [dict(hand, label=translate(hand.get('label', ''))) for hand in overlay.get('hands', [])]}
+        return {'camera': feed is not None, 'frame': frame, 'cards': view['vision_cards'],
+                'vision_label': view['vision_label'], 'vision_source': view['vision_source']}
+
+    @blueprint.get('/manage/vision/frame.jpg')
+    def vision_frame():
+        raw = request.args.get('seq', '')
+        if feed is None or not raw.isascii() or not raw.isdigit() or len(raw) > 12:
+            abort(404)
+        frame = feed.frame(int(raw))
+        if frame is None:
+            abort(404)
+        return Response(frame.jpeg, mimetype='image/jpeg', headers={'Cache-Control': 'no-store, private'})
 
     @blueprint.get('/manage/firmware/source')
     def firmware():
@@ -132,6 +230,6 @@ def register_management(app, state, manager):
         except (OSError, ValueError):
             return Response('Canonical firmware sources are not installed with this application. Use the complete project checkout.', status=503)
         return send_file(package, mimetype='application/zip', as_attachment=True,
-                         download_name='hearth-arduino-source.zip', max_age=0)
+                         download_name='hearth-berry-arduino-source.zip', max_age=0)
 
     app.register_blueprint(blueprint)

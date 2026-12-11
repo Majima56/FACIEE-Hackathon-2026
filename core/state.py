@@ -31,6 +31,7 @@ class StateStore:
         self._last_event = None
         self._link_message = None
         self._transport = {'available': False, 'broker_connected': False, 'condition': 'unavailable'}
+        self._telemetry_at = None
         self._readings = {}
         self._calibration = {'temperature_offset': 0.0, 'humidity_offset': 0.0, 'gas_reference': None}
         self._periodic_ttl = dict(PERIODIC_TTL)
@@ -132,9 +133,14 @@ class StateStore:
         with self._lock:
             self._link_message = message
 
-    def set_transport(self, *, available, broker_connected, condition):
+    def set_transport(self, *, available, broker_connected, condition, telemetry_age=None):
         with self._lock:
             self._transport = dict(available=available, broker_connected=broker_connected, condition=condition)
+            self._telemetry_at = None if telemetry_age is None else self._clock() - telemetry_age
+
+    def measurement_packets_stale(self):
+        with self._lock:
+            return self._telemetry_at is not None and self._clock() - self._telemetry_at > self._link_ttl
 
     def set_calibration(self, calibration):
         with self._lock:
@@ -225,7 +231,8 @@ class StateStore:
                           age_seconds=self._age(vision_age))
             return {"demo": self.demo,
                     "sensor_source": self.source,
-                    "transport": dict(self._transport),
+                    "transport": dict(self._transport, telemetry_age_seconds=(
+                        None if self._telemetry_at is None else self._age(now - self._telemetry_at))),
                     "software_sensors": deepcopy(self._software),
                     "freshness_limits": {**self._periodic_ttl, 'link': self._link_ttl},
                     "calibration": dict(self._calibration),

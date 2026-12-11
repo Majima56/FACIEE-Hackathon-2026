@@ -10,7 +10,7 @@ ROOT = PROJECT_ROOT
 SOURCES = {'SmartHome/SmartHome.ino': str((ARDUINO_SOURCE / 'arduinocode.ino').relative_to(ROOT)),
            'SmartHome/Command.h': str((ARDUINO_SOURCE / 'Command.h').relative_to(ROOT)),
            'SmartHome/IoTLink.h': str((ARDUINO_TRANSPORT / 'IoTLink.h').relative_to(ROOT))}
-INSTRUCTIONS = '''Hearth Arduino sensor program
+INSTRUCTIONS = '''Hearth-Berry Arduino sensor program
 
 1. Extract this archive and open SmartHome/SmartHome.ino in Arduino IDE.
 2. Add your existing local Secrets.h from the already paired Arduino project.
@@ -21,7 +21,7 @@ INSTRUCTIONS = '''Hearth Arduino sensor program
    Current source preserves PIR D2; an older handoff claimed D24. Verify wiring.
 5. Upload explicitly using your established local method and a safe test setup.
    Uploading resets the board and commands its relay output off at startup.
-6. Return to Hearth System, wait for real telemetry, then check Device.
+6. Return to Hearth-Berry System, wait for real telemetry, then check Device.
 
 This is source, not a compiled image or a verified hardware deployment.
 It neither changes the Pi service nor adds an over-the-air update mechanism.

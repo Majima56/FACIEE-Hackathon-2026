@@ -312,3 +312,12 @@ While the demo is running manually, its Dillo-compatible view can be inspected
 at `http://127.0.0.1:5000/?view=basic`; that is a demo URL, not a selected final
 boot endpoint. Basic-view refresh remains manual, and no display/power/security
 settings were changed. See Interfata/README.md and ai/README.md for demo usage.
+
+## Hearth-Berry kiosk theme — 2026-12-11 (not yet seen on the Pi)
+
+`Interfata/static/basic.css` was restyled for the 800×480 touchscreen (assumed:
+official 7-inch DSI resolution) with warm colours, larger navigation and refresh
+targets, layout tables and DejaVu glyph decoration. It was checked only in
+headless Chromium at 800×480 on the workstation; Dillo 3.0.5 may ignore some
+properties (for example `line-height` or styling of form controls). Verify on the
+Pi before relying on it; the kiosk URL and service were not changed.

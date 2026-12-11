@@ -1,0 +1,33 @@
+/* Linen Desk: calm and businesslike. Beige paper, pastel status colours, a muted
+   teal accent, a slate sidebar, tighter corners and no decorative motifs or
+   stitched outlines. Loaded after dashboard.css. */
+:root {
+  color-scheme: light;
+  --font: "Inter", "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ink: #2e2a26; --muted: #6a625a; --berry: #3e6b70; --berry-dark: #2c5155; --berry-soft: #e2ecea; --on-accent: #fff;
+  --honey: #a7834f; --honey-soft: #f4ecdf; --paper: #efe9df; --cream: #fbf9f5; --surface-strong: #fff; --border: #e1d9cc;
+  --sage: #4f7558; --sage-soft: #e4eee4; --sage-ink: #34553c; --sage-border: #b8cdb9;
+  --brick: #a24a3c; --brick-soft: #f7e4df; --brick-ink: #6f2c22; --brick-border: #e5c0b7; --brick-line: #dca99d; --brick-stitch: transparent;
+  --danger-bg: #a24a3c; --danger-border: #7a3328; --danger-hover: #873b2f; --on-danger: #fff;
+  --notice-ink: #5a4524; --notice-border: #e2d3b8; --warn-ink: #6e4f1d; --faded: #8f877e;
+  --status-bg: #ece7df; --status-ink: #5e574f; --last-bg: #e8e8f0; --last-ink: #4e4f66;
+  --vision-bg: #f7f5f0; --vision-border: #e1d9cc; --vision-mark: #e2ecea;
+  --field-bg: #fff; --field-border: #d4cbbd; --field-hover: #b2a898; --field-inset: rgba(60, 50, 40, .05); --ring: rgba(62, 107, 112, .2);
+  --stitch: transparent; --stitch-strong: transparent;
+  --hero-glow-a: #e6eeec; --hero-glow-b: #f3eadb; --hero-shadow: rgba(40, 40, 40, .15);
+  --motif: none;
+  --side-a: #364241; --side-b: #29312f; --side-glow-a: rgba(255, 255, 255, .05); --side-glow-b: rgba(216, 190, 140, .1);
+  --side-ink: #e1e6e2; --side-strong: #fbfaf6; --side-muted: #b6c1bc; --side-accent: #e6cfa6; --side-link: #ecd6ae;
+  --side-hover: rgba(255, 255, 255, .07); --side-active: rgba(255, 255, 255, .12); --side-line: rgba(255, 255, 255, .18);
+  --side-warn: #f0cf95; --side-warn-line: rgba(240, 207, 149, .5); --side-warn-bg: rgba(240, 207, 149, .08);
+  --shadow: 0 1px 2px rgba(50, 40, 30, .06), 0 6px 18px -12px rgba(50, 40, 30, .28);
+  --radius: 12px; --pill: 10px; --field-radius: 8px;
+}
+/* Fewer ornaments: plain headings, footer and sidebar card. */
+.section-heading h2::after, .page-footer span::before { content: none; }
+.sidebar-motif { display: none; }
+.sidebar-footer { border-style: solid; }
+.card-footer, .action-outcomes li, .page-footer { border-top-style: solid; border-top-width: 1px; }
+.app-panel th, .app-panel td { border-bottom-style: solid; border-bottom-width: 1px; }
+.connection-strip > div + div { border-left-style: solid; border-left-width: 1px; }
+.hero { border-radius: 16px; }

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import sys
 
-from core.iot import IoTSensors, IoTWorker
+from core.iot import IoTSensors, IoTWorker, probe_cache
 from core.state import StateStore
 from Interfata.app import create_app
 from main import parse_args
@@ -82,8 +82,8 @@ class IoTTests(unittest.TestCase):
         self.assertEqual(data['link']['status'], 'stale')
         for view in ('basic', 'modern'):
             html = create_app(state, protect=False).test_client().get('/?view=' + view).text
-            self.assertIn('Wireless Arduino', html)
-            self.assertIn('Stale', html)
+            self.assertIn('Arduino wireless', html)
+            self.assertIn('Expirat', html)
         self.assertNotIn('command', [op for op, _ in self.api.calls])
 
     def test_device_sample_age_is_preserved_in_addition_to_gateway_cache_age(self):
@@ -94,6 +94,25 @@ class IoTTests(unittest.TestCase):
         self.assertEqual(self.reader.event_age, 26)
         self.assertEqual(self.reader.read_event()['type'], 'gas')
         self.assertEqual(self.reader.event_age, 28)
+        self.assertEqual(self.reader.telemetry_age, 20)
+
+    def test_cache_probe_is_redacted_and_does_not_send_commands(self):
+        self.api.rows = [self.api.row({'demo': True})]
+        with patch('core.iot.load_client', return_value=self.api.request):
+            reports = list(probe_cache('esp8266-01', pause=lambda _: None))
+        self.assertEqual([op for op, _ in self.api.calls], ['snapshot'] * 3)
+        self.assertTrue(all(report['broker_connected'] and report['condition'] == 'diagnostic'
+                            and report['measurement_packet_age_seconds'] is None for report in reports))
+        self.assertNotIn('payload', reports[0])
+
+    def test_cache_probe_distinguishes_a_cached_packet_from_a_new_arrival(self):
+        def otherwise_same_reading(_):
+            if len(self.api.calls) == 2:
+                self.api.rows[0]['received_at'] += 3
+
+        with patch('core.iot.load_client', return_value=self.api.request):
+            reports = list(probe_cache('esp8266-01', pause=otherwise_same_reading))
+        self.assertEqual([row['new_measurement_packet'] for row in reports], [None, False, True])
 
     def test_diagnostic_firmware_payload_explains_wait_without_inventing_readings(self):
         self.api.rows = [self.api.row({'demo': True})]
@@ -109,7 +128,7 @@ class IoTTests(unittest.TestCase):
         client = create_app(state, protect=False).test_client()
         self.assertIn('Diagnostic-only', client.get('/api/state').json['link']['message'])
         for view in ('basic', 'modern'):
-            self.assertIn('contains no sensor readings', client.get('/?view=' + view).text)
+            self.assertIn('fără măsurători', client.get('/?view=' + view).text)
         self.assertTrue(all(op in ('snapshot', 'status', 'events') for op, _ in self.api.calls))
 
     def test_rejection_messages_distinguish_filters_without_echoing_payload(self):
@@ -313,7 +332,7 @@ class IoTTests(unittest.TestCase):
                     self.assertEqual(state.snapshot()['sensors']['gas_raw']['value'], 187)
                     client = create_app(state, protect=False).test_client()
                     self.assertEqual(client.get('/api/state').json['link']['status'], 'current')
-                    self.assertIn('Wireless Arduino', client.get('/?view=basic').text)
+                    self.assertIn('Arduino wireless', client.get('/?view=basic').text)
                     self.assertIn('23.5', client.get('/?view=modern').text)
                 finally:
                     worker.stop()

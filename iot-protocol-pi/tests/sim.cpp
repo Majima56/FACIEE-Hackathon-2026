@@ -9,6 +9,7 @@ using Bytes=std::vector<uint8_t>;
 struct Fake : Stream {
     std::deque<uint8_t> in; std::string command; Bytes packet;
     int raw=0; int connects=0, publishes=0, acks=0, pings=0; bool rejectFirst=true, joined=false;
+    bool stallNextRawWrite=false;
     int available() override {return in.size();}
     int read() override {if(in.empty())return -1;int c=in.front();in.pop_front();return c;}
     void text(const std::string& s){for(auto c:s)in.push_back(c);}
@@ -36,7 +37,10 @@ struct Fake : Stream {
         command.clear();
     }
     size_t write(uint8_t c) override {
-        if(raw){packet.push_back(c);if(--raw==0)handlePacket();}
+        if(raw){
+            if(stallNextRawWrite){stallNextRawWrite=false;fakeMillis+=16000;}
+            packet.push_back(c);if(--raw==0)handlePacket();
+        }
         else if(c=='\n')at();else if(c!='\r')command.push_back(c);
         return 1;
     }
@@ -57,5 +61,11 @@ int main(){Fake f;IoTLink l(f,"Hackathon-IoT","test-password","esp8266-01","0123
     std::string large(384,'x');assert(l.publish("event",large.c_str()));spin(3000);assert(l.acknowledged()==2);
     f.incoming();spin(1000);assert(calls==1&&f.acks==1);f.incoming(true);spin(1000);assert(calls==1&&f.acks==2);
     spin(30000);assert(f.pings>=1&&l.connected());f.text("\r\nCLOSED\r\n");spin(10000);assert(l.connected()&&l.sessions()==2);
-    std::cout<<"PASS: connect retry, MQTT framing, QoS1 publication (short and multibyte length), fragmented command, retained rejection, keepalive and reconnect\n";
+    // A long scheduling pause leaves the ESP waiting for the rest of CIPSEND.
+    // Recovery must finish that byte count before issuing a fresh AT probe.
+    f.stallNextRawWrite=true;assert(l.publish("telemetry",large.c_str()));spin(12000);
+    assert(l.connected()&&l.idle()&&l.sessions()==3&&f.raw==0);
+    const auto acknowledged=l.acknowledged();
+    assert(l.publish("telemetry","{\"demo\":true}"));spin(2000);assert(l.acknowledged()==acknowledged+1);
+    std::cout<<"PASS: connect retry, MQTT framing, QoS1, fragmented commands, retained rejection, keepalive and CIPSEND timeout recovery\n";
 }

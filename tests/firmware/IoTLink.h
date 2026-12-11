@@ -7,14 +7,19 @@ public:
   using Handler = void (*)(const uint8_t*, uint16_t, bool);
   Handler handler = nullptr;
   bool online = false;
+  bool busy = false;
   uint32_t session = 0;
+  unsigned polls = 0;
   std::vector<std::string> payloads;
   IoTLink(FakeSerial&, const char*, const char*, const char*, const char*) {}
   void begin(Handler h) { handler = h; }
-  void poll() {}
+  void poll() { ++polls; }
   bool connected() { return online; }
-  bool idle() { return online; }
+  bool idle() { return online && !busy; }
+  bool canReadTimingSensitiveSensor() { return !busy; }
+  const char* lastError() { return online ? "none" : "starting"; }
   uint32_t sessions() { return session; }
+  uint32_t acknowledged() { return payloads.size(); }
   bool publish(const char*, const char* data) {
     if (!online) return false;
     if (strlen(data) > 384) abort();

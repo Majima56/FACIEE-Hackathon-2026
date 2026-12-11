@@ -3,7 +3,9 @@ from dataclasses import dataclass
 import logging
 import sqlite3
 from core.history import HistoryStore
+from core.notifications import Notifier
 
+from ai.feed import LiveFeed
 from ai.worker import VisionWorker
 from core.arduino import ArduinoWorker
 from core.demo import DemoWorker
@@ -40,22 +42,31 @@ def build_runtime(args):
                        observers=(history.record_live,) if history else ())
     manager = (Management(state, ManagementConfig.load(args.management_config))
                if args.management_config else None)
+    # Outbound contacts exist only with a private caretaker configuration (never in demo).
+    notifier = (Notifier(manager.notification_settings, observer=state.notify_history)
+                if manager else None)
     home = HomeEngine(state, gas_high=args.gas_high, gas_low=args.gas_low,
                       consecutive=args.gas_consecutive, cooldown=args.gas_cooldown,
                       manual_reset=not args.gas_auto_reset, arm_delay=args.arm_delay,
                       saved_state=manager.load_home_state() if manager else None,
-                      persist=manager.save_home_state if manager else None)
+                      persist=manager.save_home_state if manager else None,
+                      automation=manager.automation_settings() if manager else None,
+                      notifier=notifier)
     if manager:
         manager.home = home
-    workers = []
+        manager.notifier = notifier
+    workers = [notifier] if notifier else []
     if args.demo:
         workers.append(DemoWorker(state, home=home))
     elif args.iot_device:
         workers.append(IoTWorker(state, args.iot_device, socket_path=args.iot_socket, management=manager, home=home))
     elif args.serial_port:
         workers.append(ArduinoWorker(state, args.serial_port, home=home))
+    # The caretaker live view exists only with live vision and a caretaker account.
+    feed = LiveFeed() if args.vision and manager is not None else None
     if args.vision:
         workers.append(VisionWorker(state, args.gesture_model, args.pose_model,
-                                    rotation=args.camera_rotation, fps=args.vision_fps))
-    app = create_app(state, management=manager, history=history)
+                                    rotation=args.camera_rotation, fps=args.vision_fps, home=home,
+                                    feed=feed))
+    app = create_app(state, management=manager, history=history, allow_lan_http=args.lan_http, feed=feed)
     return ApplicationRuntime(state, manager, app, tuple(workers), home, history)

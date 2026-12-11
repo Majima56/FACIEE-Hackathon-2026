@@ -29,6 +29,11 @@ int gasRaw = 0;
 uint32_t tDht = 0, tGas = 0, tRfid = 0, tTelemetry = 0, seenSession = 0;
 uint32_t intervalDht = 2000, intervalGas = 1000, intervalTelemetry = 2000;
 bool bootPending = true, telemetryDue = true;
+bool eventSinceTelemetry = true;
+const char* reportedLinkError = nullptr;
+uint32_t reportedLinkSession = 0;
+uint32_t tLinkHeartbeat = 0;
+bool pollWhileReadingCard = false;
 HomeCommand pendingCommand;
 bool commandPending = false;
 char enrollmentId[33] = "";
@@ -154,16 +159,56 @@ void setup() {
   link.begin(onCommand);
 }
 
+// AVR calls this weak Arduino hook from MFRC522's wait loops. Keep the ESP UART
+// serviced while the reader is waiting, including when there is no card.
+void yield() {
+  if (!pollWhileReadingCard) return;
+  pollWhileReadingCard = false;  // Link polling must never reenter this hook.
+  link.poll();
+  pollWhileReadingCard = true;
+}
+
+void reportLinkStatus() {
+  // USB diagnostics only. Check buffer space so printing never stalls Serial1.
+  const char* error = link.lastError();
+  if ((!reportedLinkError || strcmp(error, reportedLinkError)) && Serial.availableForWrite() >= 48) {
+    Serial.print(F("IoT link: "));
+    Serial.println(error);
+    reportedLinkError = error;
+  }
+  if (link.sessions() != reportedLinkSession && Serial.availableForWrite() >= 32) {
+    reportedLinkSession = link.sessions();
+    Serial.print(F("IoT MQTT session: "));
+    Serial.println((unsigned long)reportedLinkSession);
+  }
+  uint32_t now = millis();
+  if (now - tLinkHeartbeat >= 10000UL && Serial.availableForWrite() >= 61) {
+    char status[60];
+    snprintf(status, sizeof status, "IoT up=%lus mqtt=%u session=%lu ack=%lu",
+             (unsigned long)(now / 1000), link.connected() ? 1U : 0U,
+             (unsigned long)link.sessions(), (unsigned long)link.acknowledged());
+    Serial.println(status);
+    tLinkHeartbeat = now;
+  }
+}
+
 void loop() {
   link.poll();
+  reportLinkStatus();
   uint32_t now = millis();
   if (enrollmentId[0] && (int32_t)(now - enrollmentUntil) >= 0) enrollmentId[0] = 0;
-  if (now - tDht >= intervalDht) { tDht = now; sampleDht(); }
+  // The DHT library masks interrupts for the timing capture. Avoid starting it
+  // while Serial1 is handling an AT transaction or an incomplete input frame.
+  if (now - tDht >= intervalDht && link.canReadTimingSensitiveSensor()) {
+    tDht = now;
+    sampleDht();
+  }
   link.poll();
   if (now - tGas >= intervalGas) { tGas = now; gasRaw = analogRead(PIN_GAZ_ANALOG); }
   motion = digitalRead(PIN_PIR) == HIGH;
   if (now - tRfid >= 100UL) {
     tRfid = now;
+    pollWhileReadingCard = true;
     if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
       if (link.connected() && eventCount < 4 && rfid.uid.size <= 10) {
         char uid[21], out[180], enrollment[60] = "";
@@ -177,6 +222,7 @@ void loop() {
       }
       rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
     }
+    pollWhileReadingCard = false;
   }
   link.poll();
   if (!link.connected()) {
@@ -185,7 +231,9 @@ void loop() {
     return;
   }
   if (link.sessions() != seenSession) {
-    seenSession = link.sessions(); telemetryDue = true;
+    seenSession = link.sessions();
+    telemetryDue = true;
+    eventSinceTelemetry = true;  // Send a full snapshot first on a new MQTT session.
   }
   executeCommand();
   if (!link.idle()) return;
@@ -194,10 +242,23 @@ void loop() {
     char out[48];
     snprintf(out, sizeof out, "{\"ts\":%lu,\"type\":\"boot\"}", (unsigned long)now);
     if (link.publish("event", out)) bootPending = false;
-  } else if (telemetryDue || now - tTelemetry >= intervalTelemetry) {
+    return;
+  }
+  const bool due = telemetryDue || now - tTelemetry >= intervalTelemetry;
+  // Alternate while both are waiting, so neither periodic telemetry nor an
+  // INFO/ENROLL reply can starve behind slow ESP/MQTT publishes.
+  if (eventCount && (!due || !eventSinceTelemetry)) {
+    if (link.publish("event", events[eventHead])) {
+      eventHead = (eventHead + 1) % 4;
+      --eventCount;
+      eventSinceTelemetry = true;
+    }
+  } else if (due) {
     char out[300]; fullTelemetry(out, sizeof out, nullptr);
-    if (link.publish("telemetry", out)) { tTelemetry = now; telemetryDue = false; }
-  } else if (eventCount && link.publish("event", events[eventHead])) {
-    eventHead = (eventHead + 1) % 4; --eventCount;
+    if (link.publish("telemetry", out)) {
+      tTelemetry = now;
+      telemetryDue = false;
+      eventSinceTelemetry = false;
+    }
   }
 }

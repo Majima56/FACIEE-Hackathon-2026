@@ -45,7 +45,7 @@ Prepare a separate Arduino IDE sketch named `SmartHome`, containing:
 
 - `SmartHome.ino`: copy of this directory's `arduinocode.ino` (sketch/file names must match).
 - `Command.h`: copy from this directory.
-- `IoTLink.h`: unchanged copy from `../IoTNode/`.
+- `IoTLink.h`: copy from `../IoTNode/`. Use the version in the same source package.
 - `Secrets.h`: your **existing local device** provisioning header for the working
   Arduino/shield. Preserve its matching credentials; do not generate replacements
   or commit this file. `Secrets.h` is ignored in the repository.
@@ -86,6 +86,20 @@ not wall time. Default DHT sampling is every 2000 ms; default gas sampling is ev
 main loop. Publishing may lag while a previous MQTT operation completes; target
 latency/resource use is unmeasured. DHT timing/interrupt effects alongside the
 ESP UART also need real hardware validation.
+
+When a measurement packet and a queued event are both due, the scheduler gives
+each a turn. This keeps replies and RFID events from waiting indefinitely when
+every wireless transmit slot is already late. The first full measurement still
+has priority on each new MQTT session. During RC522 waits the AVR `yield()` hook
+continues servicing the ESP UART. DHT reads that mask interrupts defer while an
+AT transaction or partial input frame is active. If the MCU pauses mid-send,
+the transport finishes the bounded ESP-AT byte count before reconnecting so an
+AT probe cannot accidentally become part of the unfinished packet.
+
+The USB diagnostic port at 115200 prints transport error changes, MQTT session
+numbers and a heartbeat every ten seconds with uptime, session and publication
+acknowledgement counts. It does not print identifiers, secrets or sensor values.
+This build must be uploaded before those messages can appear on the board.
 
 All four readings share one snapshot because the service caches only the latest
 payload per device/topic kind. Sending separate DHT/gas events on the same

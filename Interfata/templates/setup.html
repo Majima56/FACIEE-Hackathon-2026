@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hearth · First-run setup</title><link rel="stylesheet" href="{{ url_for('static', filename='basic.css') }}"></head>
-<body><h1>Hearth · First-run setup</h1>
-{% if complete %}<p>Administrator configuration created. Stop setup with Ctrl+C and restart the main application using --management-config with the same path.</p>
-{% elif already %}<p>Configuration already exists. Setup cannot overwrite it.</p>
-{% else %}<p>Enter the one-time setup code printed in the terminal. The administrator username is <strong>admin</strong>. Cards are enrolled later in the management interface.</p>
-{% if error %}<p role="alert">{{ error }}</p>{% endif %}
-<form action="/setup" method="post"><p><label for="code">Setup code</label> <input id="code" name="code" type="password" required></p><p><label for="password">Administrator password (12–256 characters)</label> <input id="password" name="password" type="password" minlength="12" maxlength="256" required></p><p><label for="confirm">Repeat password</label> <input id="confirm" name="confirm" type="password" maxlength="256" required></p><p><input type="submit" value="Create administrator"></p></form>{% endif %}
+<html lang="{{ language }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ _('Hearth-Berry · First-run setup') }}</title><link rel="stylesheet" href="{{ url_for('static', filename='basic.css') }}"></head>
+<body><table class="brandbar" summary=""><tr><td class="brand-cell"><span class="brand-glyph">⌂</span> <strong>Hearth-Berry</strong> <span class="brand-heart">♥</span></td><td class="brand-tag">{{ _('Care and comfort at home') }}</td></tr></table>
+<h1>❀ {{ _('Hearth-Berry · First-run setup') }}</h1>
+{% if complete %}<p>{{ _('Caretaker configuration created. Stop setup with Ctrl+C and restart the main application using --management-config with the same path.') }}</p>
+{% elif already %}<p>{{ _('Configuration already exists. Setup cannot overwrite it.') }}</p>
+{% else %}<p>{{ _('Enter the one-time setup code printed in the terminal. The caretaker username is') }} <strong>caretaker</strong>{{ _('. Cards are enrolled later in the management interface.') }}</p>
+{% if error %}<p role="alert">{{ _(error) }}</p>{% endif %}
+<form action="{{ url_for('setup', lang=language) }}" method="post"><p><label for="code">{{ _('Setup code') }}</label> <input id="code" name="code" type="password" required></p><p><label for="password">{{ _('Caretaker password (12–256 characters)') }}</label> <input id="password" name="password" type="password" minlength="12" maxlength="256" required></p><p><label for="confirm">{{ _('Repeat password') }}</label> <input id="confirm" name="confirm" type="password" maxlength="256" required></p><p><input type="submit" value="{{ _('Create caretaker') }}"></p></form>{% endif %}
+<p>{% for code, name in languages.items() %}<a lang="{{ code }}" hreflang="{{ code }}" href="{{ language_url(code) }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
 </body></html>

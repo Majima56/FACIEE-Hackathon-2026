@@ -41,8 +41,8 @@ class GasAlertPolicy:
 
     def reset(self, gas, *, role, verified):
         if role != 'administrator' or not verified:
-            raise ValueError('Administrator authentication is required to reset this alert')
+            raise ValueError('Caretaker authentication is required to reset this alert')
         if not gas['fresh'] or not gas['below_reset_level']:
             raise ValueError('A fresh raw reading at or below the reset level is required')
         self.state, self._low_since = 'observing', None
-        return [ActionIntent('gas_alert_reset', 'Administrator reset the software alert; no actuator state changed.')]
+        return [ActionIntent('gas_alert_reset', 'Caretaker reset the software alert; no actuator state changed.')]

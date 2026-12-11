@@ -611,3 +611,244 @@ Flask, Werkzeug, pyserial and blinker are absent and package acquisition failed.
 Python bytecode compilation and Jinja template parse were checked. No target access,
 AVR rebuild, physical flash, deployment, kiosk changes or network changes occurred.
 The merge is an integration draft, not an approved or validated release candidate.
+
+## Pi LAN access and Arduino telemetry outage — 2026-12-11
+
+The user's Pi log and screenshot verify LAN sign-in and Romanian screens on
+`~/Hackathon/v0.5b`. The user reports that all sensors worked earlier that day
+over the wireless interface, with RFID tested for card presence only. During the
+reported outage, the read-only `--iot-diagnose` output showed the broker still
+connected and the same valid measurement packet aging from 531.9 to 537.9
+seconds over six seconds. The app's history on the Pi recorded a service
+connection at startup and no live sensor events in that run. This demonstrates
+a gap upstream of the dashboard. It does not identify a power, Wi-Fi, ESP
+transport or firmware cause. SSH public-key authentication was refused. The
+agent did not query the board or read its keys.
+
+The app now reports last gateway measurement-packet age, separately from
+measurement sample age. A cache probe needs only access to the existing Unix
+socket and emits no command, sensor value or RFID identifier. Recovery snapshots
+can seed raw display values. They cannot trigger an automatic device check,
+household policy, or fresh card sign-in. If live measurement packets stop while
+the broker stays connected, the acquisition worker invalidates device
+capabilities, cancels pending enrollment and marks interrupted requests
+unconfirmed. Fresh telemetry triggers another read-only INFO. A sampling
+restore already attempted in the same session is not replayed. The composed
+HTTP/IPC test exercises silence and resumption without a broker restart.
+
+The firmware scheduling test reproduces a separate queue problem. When every
+MQTT slot opens after telemetry is due, periodic telemetry could always be sent
+first, leaving queued INFO or ENROLL replies waiting. The sensor sketch now
+alternates between due telemetry and queued events. It reports redacted transport
+error transitions and MQTT session numbers on USB at 115200 baud. The host
+sensor and transport simulations passed. The Mega 2560 build passed with existing
+tools and dummy credentials, using 21,584 bytes flash and 5,432 bytes globals,
+leaving 2,760 bytes for stack/heap. The updated sketch was not flashed. This
+fix does not establish a cause for the observed loss of measurement packets.
+Physical recovery, reader enrollment and actual re-confirmation remain open.
+
+## RC1 checkout and launch verification — 2026-12-11
+
+The nested workstation checkout is `integration/rc1` at base `0aacf8b`.
+The Pi home mount did not contain the renamed checkout path supplied in chat.
+A verified workspace snapshot, source ID `d2ea393b51`, was staged and extracted
+into its own `~/Hackathon/hearth-rc1-0aacf8b-d2ea393b51` directory on the Pi.
+All 76 runtime files matched the manifest hashes. No older application files,
+private configuration or system service were changed by this installation.
+
+HTTP at the Pi's existing port 5000 returned the sign-in page. Its public
+dashboard script's SHA-256 matched the mounted `v0.5b` copy and differed from
+the newly installed RC1 script. The agent did not stop that listener or start
+RC1. Browser verification of live Overview/System/Device and the 131-test
+suite apply to RC1 source in a workstation fixture. Actual authenticated RC1
+startup, live telemetry, INFO confirmation and RFID enrollment still need
+verification on the Pi and paired board.
+
+## RC1 enrollment workflow — 2026-12-11
+
+The modern RFID page now updates reader arming, scan outcome, and enrollment
+availability from the same cached endpoint as Overview and Device. The
+caretaker-only response includes a link target for the enrolled registry record
+only after its SQLite transaction commits. The link opens that record for
+PIN/role setup. Polling does not navigate away or reset draft form fields. Basic
+browsers retain manual refresh, and residents cannot read this enrollment status
+from the API. A simulated storage failure verifies that the page never links to
+a card that failed to save.
+
+Workstation checks passed: 132 tests, including the composed IoT flow, and a
+Chromium run using simulated reader arming and scan, draft preservation, and
+navigation to the saved card's PIN form. The last read of the Pi's public asset
+still matched `v0.5b`. Native enrollment and sustained telemetry on the actual
+RC1 runtime remain unverified.
+
+## Arduino availability in History — 2026-12-11
+
+The Pi browser listener still served the older dashboard asset. A read-only
+check of history metadata found one live PIR and one live relay event recorded
+at the same time. That is evidence of a wireless measurement delivery to the
+older running app. An absence of recorded DHT/gas samples does not by itself
+establish an outage, since legacy aggregate values without sample timestamps
+are deliberately omitted from periodic history.
+
+RC1 now records Arduino packet arrival, silence and resumption independently of
+broker connection events. The Connection filter displays those transitions
+without storing an extra copy of sensor values. The composed HTTP/Unix-socket
+test verifies receiving, stale and receiving events within one broker session.
+All 132 workstation tests passed. The updated source release ID is
+`e41a506534`, staged under the existing Pi launch alias. Native validation
+still needs the running listener to switch to that source and a physical
+enrollment test.
+
+## Paired RC1 telemetry and firmware confirmation — 2026-12-11
+
+The user restarted the Arduino and observed fresh configured-device packets
+with Hearth stopped, including at the later check. After launching the staged
+RC1 build, the Pi history recorded a live Arduino measurement-packet transition
+at 01:45:15 local time and subsequent PIR reports. The user's Device screenshot
+shows a packet age of 1.7 seconds, firmware `iot-2`, and the application's
+correlated Arduino confirmation of firmware and sampling intervals. This
+verifies the authenticated RC1 dashboard and a real round trip with the paired
+Arduino. The earlier broker timeout has no confirmed root cause. Physical RFID
+enrollment and longer-term link stability remain unverified.
+
+## Automations, emergency gesture and caretaker notifications — 2026-12-11
+
+User-requested additions, implemented in source on `integration/rc1`:
+
+- Thermostat (`policies/automation.py`): when someone is home, below the heating
+  threshold (default 20 °C) heating is requested; above the cooling threshold
+  (default 26 °C) ventilation/opening a window is requested; 0.5 °C hysteresis.
+  When nobody is home, heating (and ventilation) stop. Unknown presence never
+  starts a mode; two minutes without a current temperature stops an active mode.
+  Presence (`core/home.py`): an armed/arming/triggered logical alarm means away;
+  otherwise PIR motion, a registered card scan or people counted by the camera
+  within the occupancy window (default 30 min) mean home; a full window of fresh
+  PIR input without presence means empty. Option: only the armed alarm means away
+  (for residents who may stay still).
+- Motion lighting (restores the old PIR lights automation in the new layering):
+  motion while disarmed switches logical lights on; no motion for 5 min, a hand
+  gesture or a console button switches them off. After a manual/gesture off,
+  motion cannot switch them on until the PIR reports no motion once. The old
+  script's automatic door toggle on motion was not restored.
+- Gestures (`sensors/gestures.py`): emergency default is the signal for help
+  (open palm, then a fist held over two processed frames within 4 s; 60 s
+  cooldown); lights-off default is Thumb Down held over two frames. Both are
+  configurable; a held gesture fires once. Possible-fall onset is also an alarm.
+- Emergency without the camera: “I need help now” in the resident console and
+  “Send emergency alert” on Household; acknowledgement on both. A console
+  emergency is dispatched immediately, not queued behind other requests.
+- Notifications (`core/notifications.py`): JSON webhook and e-mail (SMTP with
+  STARTTLS/TLS; plaintext only for a localhost/private relay). High importance:
+  emergency, intrusion, gas, possible fall, acknowledgement (two retries). Low
+  importance: thermostat and lights changes (max one per kind per minute,
+  opt-out per channel; e-mail defaults to alarms only). One background thread,
+  bounded queue of 32; delivery outcomes appear on the page and in History.
+- UI: new caretaker pages Automations and Notifications; Household shows the
+  start-up policy parameters (previously CLI-only) and emergency/lights controls;
+  Overview and the basic view show emergency, logical alarm, presence,
+  thermostat and lights cards. Romanian catalog extended.
+
+All thermostat, window, fan and lamp commands are **logical states** recorded
+as action outcomes; no physical output mapping was added or operated.
+
+Verification (workstation only, managed Python 3.12 test environment):
+`python -m unittest discover -s tests` — 162 tests passed (29 new). The actual
+`main.py` process was started locally with a temporary private management
+configuration; a loopback HTTP receiver received the test and emergency webhooks
+(the page showed only scheme and host, not the token), and a minimal local SMTP
+listener received the Romanian alarm e-mail with `Importance: High`. `--demo`
+served the new cards on `/api/state` and the basic view.
+
+Not verified: the Pi, Dillo rendering of the new forms, real camera recognition
+of the gestures (only synthetic `VisionResult`s were tested), a real external
+webhook service or SMTP provider, Pi CPU cost, and whether false gesture
+detections are acceptable in daily use. Gesture and fall alerts are experimental
+and are not a certified alarm or emergency-call service.
+
+## Hearth-Berry name and warm interface theme — 2026-12-11
+
+User request: rename the system to Hearth-Berry, use a warmer, softer colour theme
+with decorative motifs suggesting safety, and improve the page shown on the Pi
+touchscreen. Implemented in source (see D47 and Interfata/README): renamed
+user-visible text and catalog entries; new modern theme with SVG emblem and
+background motif; overview welcome banner with three factual assurances; Dillo
+theme with brand bar, glyph ribbon, larger touch targets, coloured status cells,
+language links in the brand bar and household states placed before sensors.
+
+Verification (workstation only): all 162 tests passed; `--demo` screenshots in
+headless Chromium at 800×480 (basic view), 1366 px and 412 px (modern view) were
+inspected. Not verified: actual rendering and touch use in Dillo 3.0.5 on the Pi.
+
+Follow-up (form fields, modern view only): labels sit above fields; text inputs
+and selects share one rounded 50 px style with a focus ring, numeric fields are
+narrower, the sign-in panel uses full-width fields and button, and form sections
+on Notifications, Automations and the resident console now use the shared form
+style. The `<br>` after labels is hidden only in `dashboard.css`; Dillo markup and
+`basic.css` are unchanged. 162 tests passed; screenshots of sign-in, Notifications
+and Automations were inspected in headless Chromium. The theme has no dark
+variant; browsers with forced dark mode recolour it.
+
+## Theme choice and sign-out button — 2026-12-11
+
+User feedback: the sign-out button did not match the page, the light page was too
+bright for people used to dark interfaces, and the Dark Reader extension made some
+elements unreadable. Implemented (D48, Interfata/README): top bar with theme menu,
+language and a styled sign-out button; all modern colours moved to CSS variables;
+themes Raspberry Hearth, Linen Desk (`theme-linen.css`) and Evening Embers
+(`theme-ember.css`, `motif-ember.svg`), default Automatic; `color-scheme` and
+`darkreader-lock` meta tags; household cards use solid backgrounds instead of
+gradients.
+
+Verification (workstation only): 167 tests passed (5 new in `tests/test_themes.py`);
+Playwright with system Chromium signed in through the real form and screenshots of
+every theme (overview, Notifications, theme menu, 412 px phone width, Automatic
+with a dark device preference) were inspected. Not verified: behaviour with the
+Dark Reader extension itself (the opt-out tag is its documented mechanism), and
+Firefox/Safari rendering. The Dillo kiosk is unchanged.
+
+## Caretaker warning on the resident console link — 2026-12-11
+
+User report: the "Resident console" link signs the caretaker out. Observed with
+Playwright: opening `/console` does not revoke the caretaker session, but that page
+renders the signed-out navigation (no sign-out button), and a resident sign-in
+through the browser form replaces the caretaker session in that browser. Implemented
+(modern view only, and only while signed in as caretaker): the link has an amber
+dashed accent, a ⇄ mark and the fine print "Separate resident account: a card and
+PIN sign-in here signs you out as caretaker." (Romanian in the catalog). On widths up to
+950 px the fine print is visually hidden but remains readable to screen readers. The
+sidebar now scrolls on short windows. The Dillo basic view and the authentication
+behaviour are unchanged. Verification: 168 tests passed (one new test in
+`tests/test_auth.py`); sidebar screenshots in all three themes and at 412 px width
+were inspected.
+
+## Caretaker video page with detection markers — 2026-12-11
+
+User request: a caretaker video page, the AI observations moved there, and the
+text cards turned into individual switches for markers on the image. Implemented
+(D49): `ai/feed.py` (in-memory slot, demand-gated), overlay geometry in
+`ai/inference.py`, per-person fall flags in `ai/falls.py` (unknown until the
+rule has enough history), `VisionWorker(feed=)`, routes `/manage/vision`,
+`/manage/vision/live`, `/manage/vision/frame.jpg`, template `vision.html`,
+`static/vision.js`, nav entry "Video and AI" (caretaker only). The overview (both
+views) no longer lists AI observations; the Dillo view of the new page is a text
+table without image.
+
+Verification (workstation only): 177 tests passed (new `tests/test_vision_web.py`,
+updated web/AI tests). The real application served a synthetic JPEG scene and
+synthetic markers through `LiveFeed`; Playwright signed in and screenshots in two
+themes, with switches off and paused, were inspected. Not verified: real camera,
+MediaPipe landmarks on the Pi, marker alignment with `--camera-rotation`, CPU and
+bandwidth while viewing, Firefox/Safari.
+
+## Pi staging of the 2026-12-11 workspace — 2026-12-11
+
+The user reported no visible change after restarting. Cause: every application
+copy on the Pi (`hearth-rc1-current` → `hearth-rc1-0aacf8b-e41a506534`, `v0.5b`
+and older) predates today's work, which existed only in the workstation checkout.
+A new copy `~/Hackathon/hearth-rc1-0aacf8b-4e404973fd` was staged over SSHFS:
+the previous release's 76 files plus 7 new runtime files (83), each verified by
+SHA-256 against `RC1_BUILD.json` after copying. An import and HTTP smoke test of
+that directory passed with the workstation interpreter (temporary bytecode caches
+removed). The `hearth-rc1-current` link, the older copies, private configuration
+and the running process were not changed; switching requires stopping the server
+first. Not yet run with `py-ml` on the Pi.

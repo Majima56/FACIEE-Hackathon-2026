@@ -1,19 +1,70 @@
-/* Basic flow and table layout only; verify on the installed Dillo 3.0.5. */
-body { font-family: sans-serif; font-size: 16px; color: #152f35; background: #ffffff; margin: 12px; }
-h1 { font-size: 24px; color: #145d53; margin: 8px 0; }
-h2 { font-size: 20px; margin: 16px 0 8px; }
+/* Hearth-Berry kiosk theme for Dillo 3.0.5 on the 7-inch touchscreen (designed for 800x480).
+   Deliberately CSS 2.1 basics only: colours, solid/dashed borders, padding, margins and font
+   sizes; tables for layout; DejaVu glyphs for decoration. No images, variables, attribute
+   selectors, rounded corners, shadows, flexbox or grid. Verify on the installed Dillo. */
+body { font-family: "DejaVu Sans", sans-serif; font-size: 17px; color: #3a2430; background-color: #fbf1e6; margin: 0; padding: 0 10px 10px 10px; }
+a { color: #8e2a4c; }
 p { margin: 8px 0; }
-a { color: #075e55; }
-table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid #aebfc2; padding: 8px; text-align: left; vertical-align: middle; }
-th { background: #eaf3f1; }
-input { font-size: 20px; padding: 12px 24px; color: #ffffff; background: #145d53; }
-select { font-size: 20px; padding: 8px; }
-.notice, .attention td { background: #fff0cf; color: #623700; padding: 10px; }
-.app-panel { border: 1px solid #aebfc2; margin: 12px 0; padding: 12px; }
-.app-nav a { padding: 6px; }
-.app-nav .active { font-weight: bold; }
-.skip-link { display: block; margin-bottom: 6px; }
-pre { white-space: pre-wrap; }
+h1 { font-size: 23px; color: #8e2a4c; margin: 10px 0 6px 0; }
+h2 { font-size: 20px; color: #5a2a3d; margin: 16px 0 8px 0; padding-bottom: 4px; border-bottom: 2px dashed #e3a03f; }
+h3 { font-size: 18px; color: #5a2a3d; margin: 12px 0 6px 0; }
+strong { color: #3a2430; }
+
+/* Brand bar and knitted ribbon. */
+table.brandbar { width: 100%; border-collapse: collapse; background-color: #8e2a4c; margin: 0; }
+table.brandbar td { border: 0; padding: 8px 12px; color: #fff4e8; background-color: #8e2a4c; }
+td.brand-cell { font-size: 22px; }
+td.brand-cell strong { color: #fff4e8; }
+.brand-glyph { color: #ffd59a; font-size: 24px; }
+.brand-heart { color: #ffb3c7; }
+td.brand-tag { text-align: right; font-size: 15px; color: #f6d9e1; }
+table.quilt { width: 100%; border-collapse: collapse; margin: 0 0 8px 0; }
+table.quilt td { border: 0; padding: 1px 0; text-align: center; font-size: 11px; }
+td.q0 { background-color: #c2456c; color: #fde3ea; }
+td.q1 { background-color: #e3a03f; color: #fff6e6; }
+td.q2 { background-color: #f6cfd9; color: #a8325a; }
+td.q3 { background-color: #fff4e8; color: #c2456c; }
+
+/* Navigation as large touch targets. */
+.app-nav { margin: 6px 0 10px 0; line-height: 2.6; }
+.app-nav a { font-size: 17px; padding: 8px 12px; margin: 0 2px; color: #7e2443; background-color: #fff8f1; border: 1px solid #e6c4b3; text-decoration: none; }
+.app-nav a.active { color: #ffffff; background-color: #a8325a; border: 1px solid #7e2443; font-weight: bold; }
+.language-switch { text-align: right; font-size: 15px; margin: 4px 0; }
+.skip-link { font-size: 13px; }
+
+/* Panels look like quilt patches with a stitched edge. */
+.app-panel { background-color: #fffaf4; border: 2px dashed #ebc9b6; margin: 10px 0; padding: 10px 12px; }
+.readiness { border-left: 8px solid #e3a03f; }
+.notice, .attention td, .attention th { background-color: #fdf0d8; color: #6b4010; padding: 10px; }
+p.notice { border-left: 8px solid #e3a03f; }
+.success { background-color: #e5f0e1; color: #2f5a39; border-left: 8px solid #4b7655; }
+.welcome { font-size: 16px; color: #6b4a55; }
+.welcome strong { color: #8e2a4c; }
+
+/* Tables: warm headers, readable values, status colour plus text. */
+table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+th, td { border: 1px solid #e3c7b4; padding: 8px; text-align: left; vertical-align: middle; background-color: #fffaf4; }
+th { background-color: #f7e3d3; color: #4a2433; }
+td strong { font-size: 19px; }
+td.st-current { background-color: #e5f0e1; color: #2f5a39; }
+td.st-last_reported { background-color: #efe8f3; color: #4d3d5a; }
+td.st-stale, td.st-disconnected, td.st-waiting { background-color: #fdf0d8; color: #6b4010; }
+td.st-error { background-color: #fde4dc; color: #8a2c1f; font-weight: bold; }
+td.st-unavailable { background-color: #f3ece8; color: #6d5a60; }
+tr.attention th, tr.attention td { background-color: #fde4dc; color: #8a2c1f; }
+
+/* Forms: big buttons for fingers. Dillo applies these to all inputs. */
+input { font-size: 19px; padding: 10px 20px; color: #ffffff; background-color: #a8325a; border: 1px solid #7e2443; }
+select { font-size: 19px; padding: 8px; background-color: #fffaf4; color: #3a2430; }
+input.emergency-button { background-color: #a3392a; border: 2px solid #6e2016; font-size: 24px; padding: 18px 32px; }
+input.refresh-button { font-size: 20px; padding: 12px 22px; }
 .management-forms label { display: block; margin: 6px 0; }
-.success { background: #e5f4ed; color: #226144; }
+pre { white-space: pre-wrap; background-color: #fff4e8; padding: 8px; }
+.page-footer { display: block; margin-top: 16px; padding-top: 8px; border-top: 2px dashed #ebc9b6; color: #7a5c66; font-size: 14px; text-align: center; }
+/* Page heading row: title on the left, refresh on the right (layout table, no borders). */
+table.pagehead { margin: 0; }
+table.pagehead td { border: 0; padding: 0; background-color: #fbf1e6; vertical-align: top; }
+td.head-action { text-align: right; width: 34%; }
+td.brand-tag a { color: #ffd59a; }
+td.brand-tag strong { color: #fff4e8; }
+table.assurances td { background-color: #fff4e8; color: #6b4a55; border: 2px dashed #ebc9b6; font-size: 15px; text-align: center; }

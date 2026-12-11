@@ -294,7 +294,8 @@ distinct high ADC samples and motion/recent-card activity correlation. `policies
 contains independent gas-alert and logical alarm/access state machines that return
 `core.contracts.ActionIntent`. `actions/dispatcher.py` records bounded outcomes;
 door/cutoff/ventilation execution is blocked without physical mappings. There is
-no configured siren executor or outbound notification delivery. Observations
+no configured siren executor. (Since 2026-12-11, `core/notifications.py`
+delivers webhook/e-mail messages for selected action outcomes; see below.) Observations
 contain no card identity or authorization decision, and pure policy modules do
 not import transport or execution code. The old `sensors processed` script is
 now a thin entrypoint to this same runtime; see its README for superseded behavior.
@@ -338,3 +339,26 @@ The shared web access gate resolves one administrator/registered resident identi
 from browser sessions or Basic fallback. Management and console apply their
 respective narrower permissions. History and readiness are normal shared UI
 workspaces; no new acquisition process or camera pipeline. See D40–D43.
+
+## Automations and notifications — 2026-12-11
+
+`sensors/gestures.py` turns vision hand labels into held-gesture observations;
+`policies/automation.py` holds the thermostat and motion-lighting state machines
+and their validated settings. `core/home.py` computes presence, runs both policies
+on the acquisition worker's tick and receives vision results from the camera
+thread through `consume_vision` (same lock). Every new action record goes once to
+History and, if its kind is listed in `core.notifications.EVENT_IMPORTANCE`, to the
+`Notifier` thread. The notifier reads its settings from Management at delivery time,
+so HTTP threads and acquisition never wait on the network. It exists only when a
+private management configuration is used (never in `--demo`).
+
+## Caretaker live view — 2026-12-11
+
+`VisionWorker` → `Inference.process` (also sets `overlay`: normalised hand and pose
+landmarks, boxes and per-person fall flags) → `LiveFeed.publish` only while
+`LiveFeed.wanted()` → `/manage/vision/live` (marker JSON with frame id) →
+`/manage/vision/frame.jpg?seq=` (that exact frame). The browser (`vision.js`)
+loads the frame for the id it received and draws markers in an SVG layer, so
+markers always belong to the displayed image; the image rate equals the
+inference rate (`--vision-fps`, default 3), not the camera rate. AI observation
+cards moved from the overview to this page and double as marker switches.

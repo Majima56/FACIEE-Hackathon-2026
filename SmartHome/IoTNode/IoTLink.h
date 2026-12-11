@@ -19,6 +19,9 @@ public:
     }
     bool connected() const { return connected_; }
     bool idle() const { return phase_ == Online && !failed_ && !closed_; }
+    bool canReadTimingSensitiveSensor() const {
+        return (idle() || phase_ == Backoff) && !wire_ && !ipdLeft_ && !rxLen_ && !lineLen_;
+    }
     uint32_t acknowledged() const { return acknowledged_; }
     uint32_t sessions() const { return sessions_; }
     const char* lastError() const { return error_; }
@@ -41,6 +44,10 @@ public:
     }
     void poll() {
         drain();
+        // After the CIPSEND prompt the ESP consumes exactly the declared byte
+        // count. Even on a timeout, finish that bounded send before issuing
+        // AT again. Otherwise it interprets the recovery probes as payload.
+        if (phase_ == SendResult && wire_) { advanceWire(); return; }
         if (phase_ == Backoff) {
             if (expired(due_)) { resetParser(); issue("AT", Probe); }
             return;

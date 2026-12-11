@@ -21,8 +21,11 @@ import time
 import uuid
 
 from werkzeug.security import check_password_hash, generate_password_hash
+from core.notifications import notification_settings
 from core.residents import ResidentSessions, pin_hash
+from policies.automation import automation_settings
 
+CARETAKER_USERNAMES = ('caretaker', 'admin')
 ROLES = ('administrator', 'resident')
 DEFAULTS = {'temperature_offset': 0.0, 'humidity_offset': 0.0, 'gas_reference': None}
 INTERVAL_LIMITS = {'dht_ms': (2000, 60000), 'gas_ms': (100, 60000), 'telemetry_ms': (2000, 60000)}
@@ -95,6 +98,7 @@ class Management:
     def __init__(self, state, config, *, clock=time.monotonic):
         self.state, self.config, self.clock = state, config, clock
         self.home = None
+        self.notifier = None
         self._lock = RLock()
         self._failures = deque(maxlen=10)
         self._job = None
@@ -105,8 +109,9 @@ class Management:
         self._observed = None
         self._enrollment = None
         self._enrollment_message = 'No enrollment is active.'
+        self._enrolled_card_id = None
         self._last_scan = None
-        self._last_scan_at = None
+        self._last_scan_role = self._last_scan_at = None
         self._handshake = False
         self._restored = False
         self.path = config.path.with_suffix('.sqlite3')
@@ -124,6 +129,54 @@ class Management:
         self.residents = ResidentSessions(config.secret, self.card_credentials, clock=clock)
         self.state.set_calibration(self.settings())
         self._desired = self._load_desired()
+        self._notifications = notification_settings(self._stored('notifications'))
+
+    def _stored(self, key):
+        with self._db() as db:
+            row = db.execute('SELECT value FROM settings WHERE key = ?', (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def automation_settings(self):
+        """Validated thermostat, lights and gesture settings (defaults if never saved)."""
+        return automation_settings(self._stored('automation'))
+
+    def save_automation(self, form):
+        value = automation_settings(form, form=True)
+        with self._lock, self._db() as db:
+            db.execute('INSERT OR REPLACE INTO settings VALUES (?, ?)', ('automation', json.dumps(value, allow_nan=False)))
+        if self.home is not None:
+            self.home.configure(value)
+        return value
+
+    def notification_settings(self):
+        """Current contact settings, including secrets; never pass to a template."""
+        with self._lock:
+            return dict(self._notifications, email_to=list(self._notifications['email_to']))
+
+    def save_notifications(self, form):
+        with self._lock:
+            value = notification_settings(form, existing=self._notifications, form=True)
+            with self._db() as db:
+                db.execute('INSERT OR REPLACE INTO settings VALUES (?, ?)', ('notifications', json.dumps(value)))
+            self._notifications = value
+        return value
+
+    def contacts_configured(self):
+        settings = self.notification_settings()
+        return bool(self.notifier is not None and (settings['webhook_url'] or settings['email_enabled']))
+
+    def emergency_message(self):
+        return ('Emergency alert recorded and queued for the configured contacts.' if self.contacts_configured() else
+                'Emergency alert recorded, but no webhook or e-mail contact is configured. Ask for help another way.')
+
+    def test_notification(self):
+        settings = self.notification_settings()
+        if not settings['webhook_url'] and not settings['email_enabled']:
+            raise ValueError('Configure a webhook URL or e-mail first')
+        if self.notifier is None or not self.notifier.is_alive():
+            raise ValueError('The notification worker is not running; start the integrated application')
+        if not self.notifier.test():
+            raise ValueError('The notification queue is full; retry shortly')
 
     def _load_desired(self):
         with self._db() as db:
@@ -145,7 +198,7 @@ class Management:
     def request_household_action(self, operation):
         if self.home is None:
             raise ValueError('The household policy engine is not configured')
-        if self.state.source == 'disabled':
+        if self.state.source == 'disabled' and operation != 'emergency':
             raise ValueError('Start a sensor source to run the household policy worker')
         self.home.request(operation, role='administrator', verified=True)
 
@@ -182,7 +235,7 @@ class Management:
                 self._failures.popleft()
             if len(self._failures) >= 10:
                 return 'limited'
-            if (username == 'admin' and isinstance(password, str) and len(password) <= 256
+            if (username in CARETAKER_USERNAMES and isinstance(password, str) and len(password) <= 256
                     and check_password_hash(self.config.password_hash, password)):
                 return 'ok'
             self._failures.append(now)
@@ -215,8 +268,9 @@ class Management:
                            [(k, json.dumps(v, allow_nan=False)) for k, v in result.items()])
             self.state.set_calibration(result)
 
-    def _ready(self):
-        snapshot = self.state.snapshot()
+    def _ready(self, snapshot=None):
+        if snapshot is None:
+            snapshot = self.state.snapshot()
         return (snapshot['sensor_source'] == 'iot' and not snapshot['demo']
                 and snapshot['link']['status'] in ('current', 'waiting'))
 
@@ -295,25 +349,30 @@ class Management:
                              'Request was not sent.' if not_sent else
                              'Delivery is uncertain. No automatic retry; check device state.')
 
-    def reset_session(self):
+    def reset_session(self, *, telemetry_lost=False):
         with self._lock:
             self._firmware = self._observed = self._last_scan = None
             self._rfid_enrollment_supported = False
-            self._last_scan_at = None
+            self._last_scan_role = self._last_scan_at = None
             self.residents.clear_recent()
             self._handshake = False
-            self._restored = False
+            if not telemetry_lost:
+                self._restored = False
+            cause = 'Arduino measurements stopped' if telemetry_lost else 'IoT session changed'
             if self._job:
-                self._finish('interrupted', 'IoT session changed; pending request is unconfirmed and will not be replayed.')
+                self._finish('interrupted', f'{cause}; pending request is unconfirmed and will not be replayed.')
             else:
                 self._operation = {'status': 'idle', 'kind': None}
-                self._outcome = 'Waiting for a fresh device capability check.'
+                self._outcome = ('Waiting for live measurements to check device capabilities again.' if telemetry_lost
+                                 else 'Waiting for a fresh device capability check.')
             if self._enrollment:
-                self._enrollment_message = 'Enrollment canceled because the IoT session changed.'
+                self._enrollment_message = ('Enrollment canceled because Arduino measurements stopped.' if telemetry_lost
+                                            else 'Enrollment canceled because the IoT session changed.')
                 self._enrollment = None
-            self.state.set_sample_intervals(2000, 1000, 2000)
+            if not telemetry_lost:
+                self.state.set_sample_intervals(2000, 1000, 2000)
 
-    def consume(self, event, age):
+    def consume(self, event, age, *, packet_age=None):
         with self._lock:
             self._expire()
             received = self.clock() - age
@@ -327,7 +386,7 @@ class Management:
                       and event.get('cmd') == 'ENROLL'):
                     if self._enrollment and self._enrollment['id'] == self._job['id']:
                         self._enrollment['phase'] = 'armed'
-                        self._enrollment_message = 'Reader armed. Scan the new card before the enrollment window expires, then refresh.'
+                        self._enrollment_message = 'Reader armed. Scan the new card before the enrollment window closes.'
                     self._finish('confirmed', 'Arduino confirmed that its RFID reader is armed for enrollment.')
                 elif event.get('type') == 'info' and self._job['command'] != 'ENROLL':
                     try:
@@ -370,9 +429,11 @@ class Management:
                 if not isinstance(uid, str) or not re.fullmatch(r'(?:[0-9A-Fa-f]{2}){4,10}', uid):
                     return
                 fingerprint = hmac.new(self.config.secret, uid.upper().encode(), hashlib.sha256).hexdigest()
+                inserted_id = None
                 with self._db() as db:
                     card = db.execute('SELECT id, label, role FROM cards WHERE fingerprint = ?', (fingerprint,)).fetchone()
-                    self._last_scan = f'{card[1]} ({card[2]})' if card else 'Unregistered card'
+                    self._last_scan = card[1] if card else 'Unregistered card'
+                    self._last_scan_role = card[2] if card else None
                     self._last_scan_at = received
                     if card and not event.get('enrollment_id'):
                         self.residents.observe(card[0], received)
@@ -386,17 +447,25 @@ class Management:
                             self._operation = {'status': 'confirmed', 'kind': 'enrollment', 'restoring': False}
                             self._outcome = 'The tagged card scan confirms that the reader was armed.'
                         if card:
-                            self._enrollment_message = 'This card is already enrolled; edit its existing role below.'
+                            self._enrollment_message = 'This card is already enrolled.'
+                            self._enrolled_card_id = card[0]
                         else:
                             if db.execute('SELECT COUNT(*) FROM cards').fetchone()[0] >= 256:
                                 self._enrollment_message = 'Card limit reached (256). Delete an unused entry first.'
                             else:
-                                db.execute('INSERT INTO cards(fingerprint, label, role) VALUES (?, ?, ?)',
-                                           (fingerprint, enrollment['label'], enrollment['role']))
-                                self._enrollment_message = 'New card enrolled.'
+                                self._enrollment_message = 'The reader confirmed the scan, but the card was not saved.'
+                                inserted_id = db.execute(
+                                    'INSERT INTO cards(fingerprint, label, role) VALUES (?, ?, ?)',
+                                    (fingerprint, enrollment['label'], enrollment['role'])).lastrowid
+                if inserted_id is not None:
+                    # The transaction has committed. Only now link the record for PIN setup.
+                    self._enrolled_card_id = inserted_id
+                    self._last_scan = enrollment['label']
+                    self._last_scan_role = enrollment['role']
+                    self._enrollment_message = 'New card enrolled.'
             # Identify compatible firmware automatically once fresh telemetry exists.
             if (not self._handshake and not self._job and event.get('type') == 'gas'
-                    and age <= 2 and self._ready()):
+                    and (age if packet_age is None else packet_age) <= 2 and self._ready()):
                 self._handshake = True
                 self._queue('INFO')
 
@@ -415,13 +484,15 @@ class Management:
             self._queue('ENROLL')
             self._enrollment = {'label': label, 'role': role, 'started': now, 'deadline': now + 60,
                                 'id': self._job['id'], 'phase': 'arming'}
-            self._enrollment_message = 'Arming the Arduino reader. Refresh until arming is confirmed before scanning the new card.'
+            self._enrolled_card_id = None
+            self._enrollment_message = 'Arming the Arduino reader. Wait for confirmation before scanning the new card.'
 
     def cancel_enrollment(self):
         with self._lock:
             if self._job and self._job['command'] == 'ENROLL':
                 self._finish('canceled', 'Enrollment request canceled; a late response will be ignored.')
             self._enrollment = None
+            self._enrolled_card_id = None
             self._enrollment_message = 'Enrollment canceled.'
 
     @staticmethod
@@ -433,7 +504,7 @@ class Management:
     @staticmethod
     def _role(role):
         if role not in ROLES:
-            raise ValueError('Role must be administrator or resident')
+            raise ValueError('Role must be caretaker or resident')
 
     def update_card(self, card_id, label, role):
         label = self._label(label)
@@ -443,32 +514,51 @@ class Management:
                 raise ValueError('Card entry no longer exists')
 
     def delete_card(self, card_id):
-        with self._lock, self._db() as db:
-            if db.execute('DELETE FROM cards WHERE id = ?', (card_id,)).rowcount != 1:
-                raise ValueError('Card entry no longer exists')
+        with self._lock:
+            with self._db() as db:
+                if db.execute('DELETE FROM cards WHERE id = ?', (card_id,)).rowcount != 1:
+                    raise ValueError('Card entry no longer exists')
+            if self._enrolled_card_id == card_id:
+                self._enrolled_card_id = None
+                self._enrollment_message = 'Card registration deleted.'
         self.residents.revoke(card_id)
+
+    def _enrollment_status(self, snapshot):
+        return {'can_enroll': (self._ready(snapshot) and self._rfid_enrollment_supported
+                               and snapshot['sensors']['gas_raw']['status'] == 'current'
+                               and not self._enrollment and not self._job),
+                'enrollment_active': self._enrollment is not None,
+                'enrollment_phase': self._enrollment['phase'] if self._enrollment else None,
+                'enrollment_message': self._enrollment_message,
+                'enrolled_card_id': self._enrolled_card_id}
 
     def snapshot(self):
         with self._lock, self._db() as db:
             self._expire()
+            snapshot = self.state.snapshot()
+            ready = self._ready(snapshot)
             cards = [dict(id=row[0], label=row[1], role=row[2], pin_configured=row[3] is not None) for row in
                      db.execute('SELECT id, label, role, pin_hash FROM cards ORDER BY id')]
             return {'settings': self.settings(), 'cards': cards, 'firmware': self._firmware,
-                    'can_check': self._ready() and self._job is None,
-                    'can_configure': self._ready() and self._firmware == 'iot-2' and self._job is None,
-                    'can_enroll': self._ready() and self._rfid_enrollment_supported and self.state.snapshot()['sensors']['gas_raw']['status'] == 'current' and self._enrollment is None and self._job is None,
+                    'can_check': ready and self._job is None,
+                    'can_configure': ready and self._firmware == 'iot-2' and self._job is None,
+                    **self._enrollment_status(snapshot),
                     'enrollment_supported': self._rfid_enrollment_supported,
-                    'enrollment_phase': self._enrollment['phase'] if self._enrollment else None,
                     'desired': dict(self._desired) if self._desired else None,
                     'operation': dict(self._operation),
                     'observed': dict(self._observed) if self._observed else None, 'outcome': self._outcome,
-                    'pending': self._job is not None, 'enrollment_active': self._enrollment is not None,
+                    'pending': self._job is not None,
                     'last_scan_age': None if self._last_scan_at is None else round(max(0, self.clock() - self._last_scan_at), 1),
-                    'enrollment_message': self._enrollment_message, 'last_scan': self._last_scan}
+                    'last_scan': self._last_scan,
+                    'last_scan_role': self._last_scan_role}
 
-    def system_snapshot(self):
-        """Public readiness metadata from RAM; excludes registry, labels, UID hashes and job IDs."""
+    def system_snapshot(self, snapshot=None):
+        """Readiness and caretaker workflow status from RAM, without raw identifiers."""
         with self._lock:
             self._expire()
+            if snapshot is None:
+                snapshot = self.state.snapshot()
             return {'configured': True, 'firmware': self._firmware, 'pending': self._job is not None,
-                    'operation_status': self._operation['status']}
+                    'operation_status': self._operation['status'],
+                    'can_check': self._job is None and self._ready(snapshot), 'outcome': self._outcome,
+                    **self._enrollment_status(snapshot)}

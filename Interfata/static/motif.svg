@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <!-- Faint repeating motif: homes, hearts, berries and sparkles. Background only. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+    <g stroke="#a8325a" opacity=".09">
+      <path d="M18 40 32 28l14 12M22 37v14h20V37"/>
+      <path d="M110 34c-3-6-12-5-12 2 0 6 12 12 12 12s12-6 12-12c0-7-9-8-12-2z"/>
+      <path d="M58 150 72 138l14 12M62 147v14h20v-14"/>
+    </g>
+    <g stroke="#d98b2b" opacity=".14">
+      <path d="M150 92v14M143 99h14M146 94l8 10M154 94l-8 10"/>
+      <path d="M40 104c-2-4-8-3-8 1.5 0 4 8 8 8 8s8-4 8-8c0-4.5-6-5.5-8-1.5z"/>
+    </g>
+  </g>
+  <g fill="#a8325a" opacity=".08">
+    <circle cx="128" cy="142" r="3.4"/><circle cx="135" cy="142" r="3.4"/>
+    <circle cx="124.5" cy="148" r="3.4"/><circle cx="131.5" cy="148" r="3.4"/><circle cx="138.5" cy="148" r="3.4"/>
+    <circle cx="128" cy="154" r="3.4"/><circle cx="135" cy="154" r="3.4"/>
+  </g>
+  <path d="M131.5 137.5c-2-1-3.5-2.5-3.5-4 2 0 3 1 3.5 2 .5-1 1.5-2 3.5-2 0 1.5-1.5 3-3.5 4z" fill="#5d8a55" opacity=".12"/>
+  <path d="M84 84l2.2 5.8L92 92l-5.8 2.2L84 100l-2.2-5.8L76 92l5.8-2.2z" fill="#d98b2b" opacity=".12"/>
+</svg>

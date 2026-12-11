@@ -6,7 +6,7 @@ public:
   bool card = false;
   MFRC522(int, int) {}
   void PCD_Init() {}
-  bool PICC_IsNewCardPresent() { return card; }
+  bool PICC_IsNewCardPresent() { yield(); return card; }
   bool PICC_ReadCardSerial() { return true; }
   void PICC_HaltA() { card = false; }
   void PCD_StopCrypto1() {}

@@ -46,7 +46,7 @@ class SystemReadinessTests(unittest.TestCase):
                 self.assertIn('/system?view=basic', basic.text)
                 modern = client.get(path + '?view=modern')
                 self.assertIn('dashboard.css', modern.text)
-                self.assertIn('Main navigation', modern.text)
+                self.assertIn('Navigare principală', modern.text)
                 self.assertIn(path + '?view=basic', modern.text)
 
 

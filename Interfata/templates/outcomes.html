@@ -1,7 +1,7 @@
 <ol class="action-outcomes">
 {% for item in outcomes|reverse %}
-  <li><strong>{{ item.kind|replace('_', ' ')|capitalize }} · {{ item.status|capitalize }}</strong><p>{{ item.reason }}</p></li>
+  <li><strong>{{ _(item.kind|replace('_', ' ')|capitalize) }} · {{ _(item.status|capitalize) }}</strong><p>{{ action_reason(item.reason, item['values']) }}</p></li>
 {% else %}
-  <li>No policy actions recorded.</li>
+  <li>{{ _('No policy actions recorded.') }}</li>
 {% endfor %}
 </ol>

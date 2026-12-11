@@ -1,29 +1,32 @@
 {% extends 'base.html' %}
-{% block title %}Home readings{% endblock %}
+{% block title %}{{ _('Home readings') }}{% endblock %}
 {% block content %}
-  <h1>Hearth · Home readings</h1>
-  {% if dashboard.demo %}<p class="notice"><strong>DEMO: all readings are simulated. No hardware connected.</strong></p>{% endif %}
-  <form action="/" method="get"><p><input type="hidden" name="view" value="basic"><input type="submit" value="Refresh readings"></p></form>
-  <p><strong>{{ dashboard.sensor_source }}:</strong> {{ dashboard.link_label }} &nbsp; <strong>AI:</strong> {{ dashboard.vision_label }}</p>
-  {% if dashboard.link_message %}<p class="notice">{{ dashboard.link_message }}</p>{% endif %}
-  <p>This page is a snapshot. Use Refresh readings to update it.</p>
-<section class="app-panel readiness" data-system-readiness data-stage="{{ system.stage }}"><h2 data-readiness-title>{{ system.title }}</h2><p data-readiness-detail>{{ system.detail }}</p><p><a href="{{ nav_url('system') }}">System status and setup</a></p></section>
-  <h2>Sensor readings</h2>
-  <table summary="Sensor readings, units, validity and time since last received">
-    <tr><th scope="col">Sensor</th><th scope="col">Reading</th><th scope="col">Status / age</th></tr>
+  <table class="pagehead" summary=""><tr>
+    <td class="head-title"><h1>❀ {{ _('Home readings') }}</h1>
+      <p class="welcome"><strong>♥ {{ _('Welcome home.') }}</strong></p></td>
+    <td class="head-action"><form action="/" method="get"><p><input type="hidden" name="view" value="basic"><input type="hidden" name="lang" value="{{ language }}"><input class="refresh-button" type="submit" value="↻ {{ _('Refresh readings') }}"></p></form></td>
+  </tr></table>
+  {% if dashboard.demo %}<p class="notice"><strong>{{ _('DEMO: all readings are simulated. No hardware connected.') }}</strong></p>{% endif %}
+  <p><strong>{{ dashboard.sensor_source }}:</strong> {{ dashboard.link_label }} &nbsp; ✿ &nbsp; <strong>{{ _('AI observations') }}:</strong> {{ dashboard.vision_label }}</p>
+  {% if dashboard.link_message %}<p class="notice">{{ _(dashboard.link_message) }}</p>{% endif %}
+  {% if dashboard.household_cards %}<h2>⌂ {{ _('Household and automations') }}</h2>
+  <table summary="{{ _('Emergency, alarm, presence, thermostat and lights states') }}">
+    <tr><th scope="col">{{ _('Function') }}</th><th scope="col">{{ _('State') }}</th><th scope="col">{{ _('Status / age') }}</th></tr>
+    {% for item in dashboard.household_cards %}
+    <tr{{ ' class=attention' if item.attention else '' }}><th scope="row">{{ item.title }}</th><td><strong>{{ item.value }}</strong><br>{{ item.detail }}</td><td class="st-{{ item.status }}">{{ item.status_label }}<br>{{ item.age }}</td></tr>
+    {% endfor %}
+  </table>
+  <p>{{ _('Thermostat and lights are logical commands; no heater, fan, window or lamp output is configured.') }}</p>{% endif %}
+  <section class="app-panel readiness" data-system-readiness data-stage="{{ system.stage }}"><h2 data-readiness-title>{{ _(system.title) }}</h2><p data-readiness-detail>{{ _(system.detail) }}</p><p><a href="{{ nav_url('system') }}">{{ _('System status and setup') }}</a></p></section>
+  <h2>☀ {{ _('Sensor readings') }}</h2>
+  <table summary="{{ _('Sensor readings, units, validity and time since last received') }}">
+    <tr><th scope="col">{{ _('Sensor') }}</th><th scope="col">{{ _('Reading') }}</th><th scope="col">{{ _('Status / age') }}</th></tr>
     {% for item in dashboard.sensor_cards %}
-    <tr><th scope="row">{{ item.title }}</th><td><strong>{{ item.value }}</strong> {{ item.unit }}</td><td>{{ item.status_label }}<br>{{ item.age }}</td></tr>
+    <tr><th scope="row">{{ item.title }}</th><td><strong>{{ item.value }}</strong> {{ item.unit }}</td><td class="st-{{ item.status }}">{{ item.status_label }}<br>{{ item.age }}</td></tr>
     {% endfor %}
   </table>
-  <p>Gas is raw ADC (0–1023), not ppm. PIR and relay are last reported states. Relay is read only. RFID identifiers are hidden.</p>
-  {% if dashboard.derived_cards %}<h2>Derived observations</h2><table summary="Derived software sensor observations"><tr><th>Observation</th><th>Value</th><th>Status</th></tr>{% for item in dashboard.derived_cards %}<tr><th>{{ item.title }}</th><td>{{ item.value }}<br>{{ item.detail }}</td><td>{{ item.status_label }}<br>{{ item.age }}</td></tr>{% endfor %}</table>{% endif %}
-  <h2>AI observations</h2>
-  <table summary="Latest hand signals, possible fall indication and people count">
-    <tr><th scope="col">Feature</th><th scope="col">Reading</th><th scope="col">Status / age</th></tr>
-    {% for item in dashboard.vision_cards %}
-    <tr{{ ' class=attention' if item.attention else '' }}><th scope="row">{{ item.title }}</th><td><strong>{{ item.value }}</strong><br>{{ item.detail }}</td><td>{{ item.status_label }}<br>{{ item.age }}</td></tr>
-    {% endfor %}
-  </table>
-  <p>Source: {{ dashboard.vision_source }}. Fall indications are experimental; verify in person. Missing or stale data does not mean a person is safe.</p>
-  <p>Page snapshot (UTC): {{ dashboard.generated_at }}</p>
+  <p>{{ _('Gas is raw ADC (0–1023), not ppm. PIR and relay are last reported states. Relay is read only. RFID identifiers are hidden.') }}</p>
+  {% if dashboard.derived_cards %}<h2>✦ {{ _('Derived observations') }}</h2><table summary="{{ _('Derived software sensor observations') }}"><tr><th>{{ _('Observation') }}</th><th>{{ _('Value') }}</th><th>{{ _('Status') }}</th></tr>{% for item in dashboard.derived_cards %}<tr><th>{{ item.title }}</th><td>{{ item.value }}<br>{{ item.detail }}</td><td class="st-{{ item.status }}">{{ item.status_label }}<br>{{ item.age }}</td></tr>{% endfor %}</table>{% endif %}
+  <table class="assurances" summary=""><tr><td>♥ {{ _('Emergency alert: one button or a hand signal') }}</td><td>⌂ {{ _('Console: card and PIN') }}</td><td>✔ {{ _('Every reading shows when it was received') }}</td></tr></table>
+  <p>{{ _('This page is a snapshot. Use Refresh readings to update it.') }} {{ _('Page snapshot (UTC):') }} {{ dashboard.generated_at }}</p>
 {% endblock %}

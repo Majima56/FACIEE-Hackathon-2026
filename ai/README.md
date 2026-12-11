@@ -114,3 +114,13 @@ combined implementation.
 Upstream API references: [Gesture Recognizer](https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer/python),
 [Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python),
 [Raspberry Pi camera tools](https://www.raspberrypi.com/documentation/accessories/camera-software.html).
+
+## Caretaker live view — 2026-12-11
+
+With a management configuration, `--vision` also enables the caretaker page
+`/manage/vision`: the latest analysed image with switchable markers for hands,
+people (pose skeleton) and possible falls. `ai/feed.py` keeps at most three frames
+in memory and only while that page is open; nothing is stored. Image rate equals
+`--vision-fps`. Markers are drawn in the browser from normalised landmarks, so
+they match the shown image; with `--camera-rotation` the rotated image is
+re-encoded once per frame only while someone watches. See docs/Security.md.

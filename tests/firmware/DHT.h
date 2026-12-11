@@ -3,8 +3,9 @@
 const int DHT11 = 11;
 class DHT {
 public:
+  unsigned reads = 0;
   DHT(int, int) {}
   void begin() {}
-  float readHumidity() { return 45; }
+  float readHumidity() { ++reads; return 45; }
   float readTemperature() { return 23.5; }
 };

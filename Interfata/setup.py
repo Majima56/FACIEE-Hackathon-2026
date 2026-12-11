@@ -1,6 +1,7 @@
 """Explicit, token-protected localhost bootstrap of the canonical admin config."""
 import secrets
 from pathlib import Path
+from Interfata.localization import browser_locale, translate
 from flask import Flask, render_template, request, Response
 from core.management import ManagementConfig
 from Interfata.access import local_connection
@@ -9,12 +10,13 @@ from Interfata.access import local_connection
 def create_setup_app(path, token):
     path = Path(path).expanduser().absolute()
     app = Flask(__name__)
+    browser_locale(app)
     app.config['MAX_CONTENT_LENGTH'] = 4096
 
     @app.before_request
     def require_local():
         if not local_connection():
-            return Response('Local setup only.', status=403)
+            return Response(translate('Local setup only.'), status=403)
 
     @app.route('/', methods=['GET', 'POST'])
     @app.route('/setup', methods=['GET', 'POST'])
@@ -41,7 +43,8 @@ def create_setup_app(path, token):
     @app.after_request
     def headers(response):
         response.headers['Cache-Control'] = 'no-store'
-        response.headers['Referrer-Policy'] = 'no-referrer'
+        # Keep the browser's Origin on same-origin form submissions for CSRF checks.
+        response.headers['Referrer-Policy'] = 'same-origin'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Content-Security-Policy'] = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
         return response

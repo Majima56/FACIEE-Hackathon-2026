@@ -12,6 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which('g++'), 'Requires host g++')
 class FirmwareTests(unittest.TestCase):
+    def test_transport_recovers_from_a_timeout_mid_send(self):
+        transport = ROOT / 'iot-protocol-pi' / 'tests'
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'transport'
+            subprocess.run(['g++', '-std=c++11', '-Wall', '-Wextra', '-Werror',
+                            '-I', str(transport), '-I', str(ROOT / 'SmartHome' / 'IoTNode'),
+                            str(transport / 'sim.cpp'), '-o', str(binary)],
+                           check=True, capture_output=True, text=True)
+            subprocess.run([str(binary)], check=True, capture_output=True, text=True)
+
     def test_application_command_safety_and_full_snapshot_json(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)

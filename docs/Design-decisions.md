@@ -125,3 +125,53 @@ D40–D43 below. This is a proposed integration, not newly user-confirmed policy
 - **D43 — Integrated / pending HTTP validation:** adopt main's paginated history
   page/API into the v0.5a shared basic/modern shell, with same read-access gate.
   No changes to transport, actuator mapping, AI assets or deployment.
+
+## 2026-12-11 automations, gestures and notifications (user request)
+
+- **D44 — Requested by the user / implemented, locally tested:** thermostat
+  automation based on presence: heat when someone is home and it is cold,
+  ventilate/open a window when warm, stop heating when nobody is home, each change
+  with a low-importance notification. Thresholds, hysteresis, presence window and
+  “only an armed alarm means away” are caretaker settings in private management
+  SQLite (key `automation`). Commands are logical outcomes (`recorded`) because no
+  heater/fan/window/lamp output is mapped. Presence rules and defaults are this
+  implementation's choice, pending user review.
+- **D45 — Requested by the user / implemented, locally tested:** emergency hand
+  signal sends a high-importance alarm; a lights-off gesture sends a low-importance
+  notification. Default gestures (signal for help; Thumb Down) are implementation
+  choices among the existing MediaPipe labels and are configurable. Console and
+  caretaker buttons provide the same emergency function without the camera.
+- **D46 — Requested by the user / implemented, locally tested:** outbound contacts:
+  one JSON webhook and SMTP e-mail (up to five recipients), each with a
+  low-importance opt-in. Secrets live in the private management database and are
+  never echoed to pages. HTTPS is required except for localhost/private IP; SMTP
+  requires STARTTLS/TLS except for a localhost/private relay. This supersedes the
+  RC1 statement that no external notification channel is configured. The webhook
+  payload format is new and has not been checked against a specific service.
+
+## 2026-12-11 product name and visual theme (user request)
+
+- **D47 — Requested by the user / implemented, browser-checked locally:** the
+  system's displayed name is **Hearth-Berry**, with a warm berry/honey/cream theme
+  and decorative safety motifs (shield emblem, homes, hearts, stitched edges).
+  Internal identifiers (cookie names, history directory `hearth`) stay unchanged
+  to keep existing sessions and history; the webhook `source` field changed to
+  `hearth-berry`. The kiosk theme is limited to CSS 2.1 basics and DejaVu glyphs
+  because Dillo 3.0.5 rendering of anything else is unverified. The reassurance
+  texts describe functions (alert button/gesture, card + PIN, reading age) and make
+  no safety guarantee.
+- **D48 — Requested by the user / implemented, browser-checked locally:** the
+  modern view offers three colour themes, Raspberry Hearth (current), Linen Desk
+  (beige/pastel, sober) and Evening Embers (comfortable dark), plus a default
+  Automatic choice that follows the device's light/dark preference. The choice is
+  per browser (cookie), not a system setting. The page opts out of Dark Reader and
+  forced browser dark mode (`darkreader-lock`, `color-scheme`) because those
+  recolourings made some elements unreadable. The Dillo kiosk keeps its one theme.
+- **D49 — Requested by the user / implemented, workstation-tested with synthetic
+  frames:** caretakers get a video page (`/manage/vision`) with the latest
+  analysed camera image and switchable detection markers (hands/gestures,
+  people, possible fall); the AI observation section moved there from the
+  overview, so residents and the kiosk overview no longer show vision results.
+  Transport is polling of the analysed frame plus its markers (no MJPEG stream,
+  no extra encoding unless rotated), frames only in memory while watched. This
+  supersedes the earlier "no HTTP video endpoint" property (see Security.md).

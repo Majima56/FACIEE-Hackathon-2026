@@ -68,7 +68,8 @@ Door, gas cutoff and ventilation requests are **blocked** because no verified
 physical mappings exist. Intrusion alerts are recorded software outcomes, not
 confirmed siren activation. The old script's automatic relay writes, hard-coded
 authorized UID, implicit RFID/light/door toggles, raw-UID logs and direct webhook
-delivery have been removed. No outbound notification channel is configured.
+delivery have been removed. Since 2026-12-11, caretaker-configured webhook and
+e-mail notifications are sent by `core/notifications.py` for selected outcomes.
 Real locks, sirens, notification delivery and safe electrical states require
 separate confirmed hardware/integration details. Local simulations and an AVR
 build are recorded in [Progress](../docs/Progress.md); paired hardware remains

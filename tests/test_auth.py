@@ -74,6 +74,15 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(self.client.post('/logout', data={'csrf':token}).status_code, 303)
         self.assertEqual(self.client.get('/api/state').status_code, 401)
 
+    def test_resident_console_link_warns_signed_in_caretaker(self):
+        note = 'signs you out as caretaker'
+        self.assertNotIn(note, self.client.get('/login?view=modern&lang=en').text)
+        self.login()
+        html = self.client.get('/?view=modern&lang=en').text
+        self.assertIn('nav-switch', html)
+        self.assertIn(note, html)
+        self.assertIn('te deconectează ca îngrijitor', self.client.get('/?view=modern&lang=ro').text)
+
     def test_remote_requires_tls_and_admin_password(self):
         remote = {'REMOTE_ADDR':'10.0.0.5'}
         self.assertEqual(self.client.get('/login', base_url='http://example.test', environ_overrides=remote).status_code, 403)
@@ -82,12 +91,34 @@ class AuthTests(unittest.TestCase):
         self.assertIn('Secure', response.headers.getlist('Set-Cookie')[-1])
         self.assertEqual(self.client.get('/api/state', base_url='https://example.test', environ_overrides=remote).status_code, 200)
 
+    def test_opt_in_lan_http_checks_peer_host_and_credentials(self):
+        self.app.config['ALLOW_LAN_HTTP'] = True
+        lan = {'base_url': 'http://192.168.10.2:5000', 'environ_overrides': {'REMOTE_ADDR': '192.168.10.3'}}
+        self.assertEqual(self.client.get('/api/state', **lan).status_code, 401)
+        self.assertEqual(self.login('caretaker', **lan).status_code, 303)
+        self.assertEqual(self.client.get('/manage', **lan).status_code, 200)
+        for host, peer in (('example.test', '192.168.10.3'), ('192.168.10.2', '8.8.8.8')):
+            self.assertEqual(self.client.get('/login', base_url=f'http://{host}',
+                            environ_overrides={'REMOTE_ADDR': peer},
+                            headers={'X-Forwarded-Proto': 'https'}).status_code, 403)
+
     def test_native_basic_fallback(self):
         headers = {'User-Agent':'Dillo/3.0.5'}
         response = self.client.get('/?view=basic', headers=headers)
         self.assertEqual(response.status_code, 401)
         self.assertIn('Basic', response.headers['WWW-Authenticate'])
         self.assertEqual(self.client.get('/?view=basic', headers=headers, auth=('admin',self.password)).status_code, 200)
+
+    def test_caretaker_username_uses_existing_credentials_and_permissions(self):
+        login = self.client.get('/login')
+        self.assertEqual(login.headers['Referrer-Policy'], 'same-origin')
+        data = {'name': 'caretaker', 'password': self.password, 'csrf': FormToken(login.text).token}
+        self.assertEqual(self.client.post('/login', data=data, headers={'Origin': 'http://example.test'}).status_code, 403)
+        self.assertEqual(self.client.post('/login', data=data, headers={'Origin': 'http://localhost'}).status_code, 303)
+        cards = self.client.get('/manage/cards')
+        self.assertEqual(cards.status_code, 200)
+        self.assertIn('Îngrijitor', cards.text)
+        self.assertNotIn('>Administrator<', cards.text)
 
     def test_resident_requires_scan_plus_pin_and_cannot_manage(self):
         name = f'card-{self.card_id}'
@@ -116,9 +147,17 @@ class AuthTests(unittest.TestCase):
             self.assertEqual(self.login(password='wrong').status_code, 401)
         self.assertEqual(self.login().status_code, 429)
 
-    def test_remote_card_signin_denied_even_with_fresh_scan(self):
+    def test_remote_card_requires_https_and_a_fresh_scan(self):
+        name = f'card-{self.card_id}'
+        remote = {'REMOTE_ADDR': '10.0.0.5'}
+        https = 'https://example.test'
+        self.assertEqual(self.login(name, '123456', base_url=https, environ_overrides=remote).status_code, 401)
         self.manager.residents.observe(self.card_id, self.manager.clock())
-        self.assertEqual(self.login(f'card-{self.card_id}', '123456', base_url='https://example.test', environ_overrides={'REMOTE_ADDR':'10.0.0.5'}).status_code, 401)
+        self.assertEqual(self.client.get('/console/account', base_url='http://example.test', environ_overrides=remote,
+                                         auth=(name, '123456')).status_code, 403)
+        self.assertEqual(self.login(name, '123456', base_url=https, environ_overrides=remote).status_code, 303)
+        self.assertEqual(self.client.get('/console/account', base_url=https, environ_overrides=remote).status_code, 200)
+        self.assertEqual(self.client.get('/manage', base_url=https, environ_overrides=remote).status_code, 401)
 
 
 class SetupTests(unittest.TestCase):

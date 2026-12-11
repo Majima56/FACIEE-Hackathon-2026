@@ -259,3 +259,45 @@ as sensitive. No UID, PIN, fingerprint, image or raw credentials are recorded by
 its current sources. It is not encrypted at rest or tamper-evident and does not
 constitute a full audit log. Backups and physical SD card access need separate
 policy. No public deployment or automatic physical action is authorized.
+
+## Outbound notifications — 2026-12-11 (workstation-tested only)
+
+Webhook URL and SMTP password are stored in the private management SQLite
+database (0600) in clear text, like the other private settings; anyone who can
+read that file or the SD card can use them. Pages show only the webhook scheme
+and host and whether a password is stored; blank fields keep the stored values.
+Use a dedicated webhook token and an e-mail application password, not a personal
+account password. HTTPS is required for remote webhooks and STARTTLS/TLS for
+remote SMTP; redirects are not followed; error messages omit URLs and server
+responses. Payloads contain the event kind, a short text and small values (for
+example temperature, presence, emergency source); no card IDs, names, PINs or
+camera frames. Note that presence and thermostat messages reveal when the home
+is empty to the receiving service; keep low-importance messages off for channels
+you do not trust. Authenticated dashboard users (resident or caretaker) now see the
+logical alarm state and presence on Overview and `/api/state`; anonymous access is
+still limited to the synthetic localhost demo. Delivery is best effort, not a
+certified alarm-receiving or emergency-call service.
+
+## Caretaker live video view — 2026-12-11 (workstation-tested only)
+
+At the user's request this changes the "no HTTP video endpoint" boundary stated
+under *Live vision boundary* above. With `--vision` and a caretaker account,
+`/manage/vision` shows the latest analysed camera image with detection markers.
+
+- Access: the management blueprint's caretaker (admin) check, HTTPS or localhost
+  only. Residents, the synthetic demo and unauthenticated requests get no image;
+  an unauthorised poll does not start publication.
+- Retention: `ai/feed.py` keeps at most 3 analysed frames in memory, only while a
+  caretaker polled within the last 10 s; otherwise frames are discarded and the
+  worker does not encode or copy any. Frames older than 30 s are never served;
+  the slot is cleared when the worker stops. No frame or landmark is written to
+  disk, history, logs or notifications; responses are `Cache-Control: no-store`.
+- Content: the JPEG the AI analysed (re-encoded only when `--camera-rotation` is
+  set) and normalised marker coordinates. Frame ids are digits only (404 otherwise).
+- The Dillo basic view shows only the text observations, never the image.
+
+Remaining risks: anyone holding the caretaker password, or a caretaker session,
+can watch the camera while the application runs, so the camera's field of view
+should exclude private areas, and remote access must stay behind TLS (no
+plaintext remote HTTP, as before). Bandwidth and Pi CPU with a real viewer are
+untested.

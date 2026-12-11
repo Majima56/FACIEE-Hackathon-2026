@@ -3,39 +3,48 @@
 <article class="reading-card {{ 'vision-card' if vision else '' }} {{ 'attention' if item.attention else '' }}" data-card="{{ item.id }}" data-status="{{ item.status }}">
   <div class="card-heading">
     <h3>{{ item.title }}</h3>
-    <span class="sensor-mark" aria-hidden="true">{{ {'temperature':'°','humidity':'%','gas_raw':'≈','motion':'◉','relay_on':'⏻','rfid_seen':'▤','hand_signals':'✋','possible_fall':'◇','people_count':'◎','gas_pattern':'≈','motion_context':'◉'}[item.id] }}</span>
+    <span class="sensor-mark" aria-hidden="true">{{ {'temperature':'°','humidity':'%','gas_raw':'≈','motion':'◉','relay_on':'⏻','rfid_seen':'▤','hand_signals':'✋','possible_fall':'◇','people_count':'◎','gas_pattern':'≈','motion_context':'◉','emergency':'!','household_alarm':'⚑','occupancy':'⌂','thermostat':'♨','lights':'☀'}[item.id] }}</span>
   </div>
-  <p class="reading"><span data-field="value">{{ item.value }}</span> <span class="unit">{{ item.unit }}</span></p>
+  <p class="reading"><span data-field="value">{{ item.value }}</span> <span class="unit" data-field="unit">{{ item.unit }}</span></p>
   <p class="card-detail" data-field="detail">{{ item.detail }}</p>
   <div class="card-footer"><span class="status" data-field="status_label">{{ item.status_label }}</span><span data-field="age">{{ item.age }}</span></div>
 </article>
 {%- endmacro %}
-{% block title %}Home overview{% endblock %}
+{% block title %}{{ _('Home overview') }}{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>{% endblock %}
 {% block content %}
     <header class="page-header">
-      <div><p class="eyebrow">YOUR CONNECTED SPACE</p><h1>Home overview<span>.</span></h1><p class="intro">A clear view of your sensors and AI observations.</p></div>
-      <div class="header-actions"><span class="mode-label">{{ 'Demo mode' if dashboard.demo else 'Read-only dashboard' }}</span><button type="button" id="refresh">Refresh now</button></div>
+      <div><p class="eyebrow">{{ _('YOUR CONNECTED SPACE') }}</p><h1>{{ _('Home overview') }}<span>.</span></h1><p class="intro">{{ _('A clear view of your sensors and household.') }}</p></div>
+      <div class="header-actions"><span class="mode-label">{{ _('Demo mode' if dashboard.demo else 'Read-only dashboard') }}</span><button type="button" data-live-refresh>{{ _('Refresh now') }}</button></div>
     </header>
-    {% if dashboard.demo %}<div class="notice demo-notice"><strong>Demo mode</strong> All readings and detections are simulated. No hardware is connected.</div>{% endif %}
-    <noscript><div class="notice">Automatic updates need JavaScript. This is a snapshot; <a href="/?view=modern">reload readings</a> or use the <a href="/?view=basic">basic view</a>.</div></noscript>
-    <div id="transport-message" class="notice transport-notice" role="status" aria-live="polite" hidden></div>
-    <div id="sensor-message" class="notice transport-notice" role="status" aria-live="polite"{% if not dashboard.link_message %} hidden{% endif %}>{{ dashboard.link_message or '' }}</div>
-<section class="app-panel readiness" data-system-readiness data-stage="{{ system.stage }}"><h2 data-readiness-title>{{ system.title }}</h2><p data-readiness-detail>{{ system.detail }}</p><p><a href="{{ nav_url('system') }}">System status and setup</a></p></section>
-    <section class="connection-strip" aria-label="Data sources">
-      <div><span class="source-icon" aria-hidden="true">◉</span><div><span class="source-title">{{ dashboard.sensor_source }}</span><strong id="link-status" data-status="{{ dashboard.link_status }}">{{ dashboard.link_label }}</strong></div></div>
-      <div><span class="source-icon" aria-hidden="true">◎</span><div><span class="source-title">AI observations</span><strong id="vision-status">{{ dashboard.vision_label }}</strong></div></div>
-      <div class="update-control"><div><label for="auto-update">Automatic updates</label><span id="update-cadence">About every second</span></div><input id="auto-update" type="checkbox" checked></div>
+    {% if dashboard.demo %}<div class="notice demo-notice"><strong>{{ _('Demo mode') }}</strong> {{ _('All readings and detections are simulated. No hardware is connected.') }}</div>{% endif %}
+    <noscript><div class="notice">{{ _('Automatic updates need JavaScript. This is a snapshot;') }} <a href="/?view=modern&amp;lang={{ language }}">{{ _('reload readings') }}</a> {{ _('or use the') }} <a href="/?view=basic&amp;lang={{ language }}">{{ _('basic view') }}</a>.</div></noscript>
+    {% include 'live_message.html' %}
+    <div id="sensor-message" class="notice transport-notice" role="status" aria-live="polite"{% if not dashboard.link_message %} hidden{% endif %}>{{ _(dashboard.link_message or '') }}</div>
+    <section class="hero" aria-labelledby="welcome-heading">
+      <img src="{{ url_for('static', filename='hearth-berry.svg') }}" alt="">
+      <div><h2 id="welcome-heading">{{ _('Welcome home.') }}</h2>
+        <p>{{ _('A warm overview of your home. Detections are aids, not guarantees.') }}</p>
+        <ul class="assurances">
+          <li><span aria-hidden="true">♥</span>{{ _('Emergency alert: one button or a hand signal') }}</li>
+          <li><span aria-hidden="true">⌂</span>{{ _('Console: card and PIN') }}</li>
+          <li><span aria-hidden="true">✔</span>{{ _('Every reading shows when it was received') }}</li>
+        </ul></div>
     </section>
+<section class="app-panel readiness" data-system-readiness data-stage="{{ system.stage }}"><h2 data-readiness-title>{{ _(system.title) }}</h2><p data-readiness-detail>{{ _(system.detail) }}</p><p><a href="{{ nav_url('system') }}">{{ _('System status and setup') }}</a></p></section>
+    <section class="connection-strip" aria-label="{{ _('Data sources') }}">
+      <div><span class="source-icon" aria-hidden="true">◉</span><div><span class="source-title">{{ dashboard.sensor_source }}</span><strong id="link-status" data-status="{{ dashboard.link_status }}">{{ dashboard.link_label }}</strong></div></div>
+      <div><span class="source-icon" aria-hidden="true">◎</span><div><span class="source-title">{{ _('AI observations') }}</span><strong id="vision-status">{{ dashboard.vision_label }}</strong></div></div>
+      <div class="update-control"><div><label for="auto-update">{{ _('Automatic updates') }}</label><span id="update-cadence">{{ _('About every second') }}</span></div><input id="auto-update" type="checkbox" checked></div>
+    </section>
+    {% if dashboard.household_cards %}<section id="household" aria-labelledby="household-heading">
+      <div class="section-heading"><div><p class="eyebrow">{{ _('YOUR HOME TODAY') }}</p><h2 id="household-heading">{{ _('Household and automations') }}</h2></div><span class="section-note">{{ _('Logical states · no physical outputs configured') }}</span></div>
+      <div class="sensor-grid">{% for item in dashboard.household_cards %}{{ card(item) }}{% endfor %}</div>
+    </section>{% endif %}
     <section id="sensors" aria-labelledby="sensor-heading">
-      <div class="section-heading"><div><p class="eyebrow">THE ENVIRONMENT</p><h2 id="sensor-heading">Around your home</h2></div><span class="section-note">6 sensor readings</span></div>
+      <div class="section-heading"><div><p class="eyebrow">{{ _('THE ENVIRONMENT') }}</p><h2 id="sensor-heading">{{ _('Around your home') }}</h2></div><span class="section-note">{{ _('6 sensor readings') }}</span></div>
       <div class="sensor-grid">{% for item in dashboard.sensor_cards %}{{ card(item) }}{% endfor %}</div>
     </section>
-    {% if dashboard.derived_cards %}<section id="derived" class="app-panel"><h2>Derived observations</h2><p>Software sensors combine validated signals. Policies and action outcomes are separate.</p><div class="sensor-grid">{% for item in dashboard.derived_cards %}{{ card(item) }}{% endfor %}</div></section>{% endif %}
-    <section id="vision" aria-labelledby="vision-heading">
-      <div class="section-heading"><div><p class="eyebrow">A LITTLE MORE AWARENESS</p><h2 id="vision-heading">AI observations</h2></div><span class="section-note" id="vision-source">{{ dashboard.vision_source }}</span></div>
-      <div class="vision-grid">{% for item in dashboard.vision_cards %}{{ card(item, true) }}{% endfor %}</div>
-      <p class="vision-note">Fall indications are experimental. A missing or stale result does not mean a person is safe.</p>
-    </section>
-<p class="snapshot-note">Page snapshot: <time id="snapshot-time" datetime="{{ dashboard.generated_at }}">{{ dashboard.generated_at }}</time></p>
+    {% if dashboard.derived_cards %}<section id="derived" class="app-panel"><h2>{{ _('Derived observations') }}</h2><p>{{ _('Software sensors combine validated signals. Policies and action outcomes are separate.') }}</p><div class="sensor-grid">{% for item in dashboard.derived_cards %}{{ card(item) }}{% endfor %}</div></section>{% endif %}
+<p class="snapshot-note">{{ _('Page snapshot:') }} <time id="snapshot-time" datetime="{{ dashboard.generated_at }}">{{ dashboard.generated_at }}</time></p>
 {% endblock %}

@@ -1,0 +1,23 @@
+/* Evening Embers: dark and restful. Warm near-black surfaces, softened light text
+   (not pure white) and ember accents. Loaded after dashboard.css: chosen explicitly,
+   or by the Automatic theme when the device prefers dark colours. */
+:root {
+  color-scheme: dark;
+  --ink: #f2e6df; --muted: #bfa9a3; --berry: #ec93ae; --berry-dark: #f6b5c8; --berry-soft: #45283a; --on-accent: #2a1119;
+  --honey: #e8b368; --honey-soft: #3a2e1f; --paper: #1c1517; --cream: #271e21; --surface-strong: #2f2428; --border: #42333a;
+  --sage: #93c89e; --sage-soft: #22352a; --sage-ink: #c3e5c9; --sage-border: #3e5d46;
+  --brick: #f39a86; --brick-soft: #3d221d; --brick-ink: #ffcdbf; --brick-border: #6a372d; --brick-line: #84453a; --brick-stitch: rgba(243, 154, 134, .35);
+  --danger-bg: #c4452f; --danger-border: #e9806b; --danger-hover: #d65640; --on-danger: #fff;
+  --notice-ink: #f5d9a8; --notice-border: #5e4828; --warn-ink: #f1c27d; --faded: #8e7b80;
+  --status-bg: #3a2e32; --status-ink: #d6c4bf; --last-bg: #342b3c; --last-ink: #d4c3e3;
+  --vision-bg: #2b2026; --vision-border: #4a3641; --vision-mark: #45283a;
+  --field-bg: #1f181b; --field-border: #57444c; --field-hover: #84636f; --field-inset: rgba(0, 0, 0, .35); --ring: rgba(236, 147, 174, .28);
+  --stitch: rgba(236, 147, 174, .12); --stitch-strong: rgba(236, 147, 174, .2);
+  --hero-glow-a: rgba(236, 147, 174, .16); --hero-glow-b: rgba(232, 179, 104, .12); --hero-shadow: rgba(0, 0, 0, .45);
+  --motif: url("motif-ember.svg");
+  --side-a: #2c1b24; --side-b: #150f12; --side-glow-a: rgba(214, 92, 128, .22); --side-glow-b: rgba(227, 160, 63, .14);
+  --side-ink: #e9d6dc; --side-strong: #fbefe7; --side-muted: #c4a9b2; --side-accent: #f2a9bf; --side-link: #f3cf98;
+  --side-hover: rgba(255, 255, 255, .06); --side-active: rgba(255, 225, 205, .11); --side-line: rgba(255, 210, 190, .22);
+  --side-warn: #f3c27f; --side-warn-line: rgba(243, 194, 127, .45); --side-warn-bg: rgba(243, 194, 127, .07);
+  --shadow: 0 10px 26px -14px rgba(0, 0, 0, .75), 0 2px 6px -3px rgba(0, 0, 0, .5);
+}

@@ -40,16 +40,31 @@ class WebTests(unittest.TestCase):
                 self.assertEqual(any(t == "script" for t, _ in tags), not basic)
                 self.assertIn("User-Agent", response.headers["Vary"])
                 self.assertIn("no-store", response.headers["Cache-Control"])
-                self.assertIn("simulated", response.text)
+                self.assertIn("simulate", response.text)
 
     def test_both_views_use_the_same_data_and_keep_zero(self):
         for ua in ("Dillo/3.0.5", "Mozilla/5.0"):
             html = self.client.get("/", headers={"User-Agent": ua}).text
-            for value in ("0.0", "None detected", "People in frame", "Fall detection", "Hand signals"):
-                self.assertIn(value, html)
+            self.assertIn("0.0", html)
+            # AI observations moved to the caretaker video page (tests/test_vision_web.py).
+            for value in ("Persoane în cadru", "Detectarea căderilor"):
+                self.assertNotIn(value, html)
         data = self.client.get("/api/state").json
         self.assertEqual(data["sensors"]["temperature"]["value"], 0)
         self.assertEqual(data["presentation"]["vision_cards"][2]["value"], "0")
+
+    def test_language_switch_preserves_view_and_updates_live_labels(self):
+        response = self.client.get('/?view=basic')
+        self.assertEqual(response.headers['Content-Language'], 'ro')
+        tags = Tags(response.text).tags
+        self.assertIn(('html', {'lang': 'ro'}), tags)
+        english = next(attrs['href'] for tag, attrs in tags if tag == 'a' and attrs.get('hreflang') == 'en')
+        response = self.client.get(english)
+        self.assertEqual(response.headers['Content-Language'], 'en')
+        self.assertIn('Home readings', response.text)
+        self.assertIn('/system?view=basic&amp;lang=en', response.text)
+        self.assertEqual(self.client.get('/api/state').json['presentation']['sensor_cards'][0]['title'], 'Temperature')
+        self.assertEqual(self.client.get('/api/state?lang=ro').json['presentation']['sensor_cards'][0]['title'], 'Temperatură')
 
     def test_no_hardware_or_models_started_by_requests(self):
         # App creation works with an empty store and never creates a producer.
@@ -70,7 +85,6 @@ class WebTests(unittest.TestCase):
         for ua in ("Dillo/3.0.5", "Mozilla/5.0"):
             html = self.client.get("/", headers={"User-Agent": ua}).text
             self.assertNotIn(payload, html)
-            self.assertIn("&lt;script&gt;", html)
 
     def test_basic_has_no_modern_dependencies(self):
         response = self.client.get("/?view=basic")
