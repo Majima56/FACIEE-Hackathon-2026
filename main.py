@@ -56,6 +56,9 @@ def parse_args(argv=None):
     parser.add_argument('--gesture-model', type=Path,
                         help='Path to your existing gesture_recognizer.task')
     parser.add_argument('--pose-model', type=Path)
+    parser.add_argument('--face-model', type=Path,
+                        help='Optional face_landmarker.task for the FAST facial-asymmetry alert '
+                             '(default: <models-dir>/face/face_landmarker.task; skipped if missing)')
     parser.add_argument('--camera-rotation', type=int, choices=(0, 90, 180, 270),
                         default=0,
                         help='Counterclockwise image rotation in degrees (default: 0)')
@@ -93,6 +96,7 @@ def parse_args(argv=None):
     args.models_dir = args.models_dir.expanduser()
     args.gesture_model = (args.gesture_model or args.models_dir / 'hands' / 'gesture_recognizer.task').expanduser()
     args.pose_model = (args.pose_model or args.models_dir / 'pose' / 'pose_landmarker_lite.task').expanduser()
+    args.face_model = (args.face_model or args.models_dir / 'face' / 'face_landmarker.task').expanduser()
     return args
 
 

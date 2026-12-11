@@ -36,6 +36,9 @@ EVENT_IMPORTANCE = {
     'emergency_help': 'high', 'intrusion_alert': 'high', 'gas_alert': 'high', 'possible_fall': 'high',
     # Sent with the same reach as the alarm so every contact learns it was handled.
     'emergency_acknowledged': 'high',
+    # Caretaker alerts (policies/care.py): experimental indications, each asks for a check in person.
+    'unconscious': 'high', 'seizure': 'high', 'stroke_signs': 'high', 'catatonia': 'high',
+    'bathroom_overstay': 'high', 'late_wake': 'high', 'agitation': 'high',
     'heating_on': 'low', 'heating_off': 'low', 'cooling_on': 'low', 'cooling_off': 'low',
     'lights_on': 'low', 'lights_off': 'low',
 }
@@ -45,6 +48,13 @@ EVENT_TITLES = {
     'intrusion_alert': 'Security alarm: motion while the alarm was armed',
     'gas_alert': 'Gas alert (experimental sensor)',
     'possible_fall': 'Possible fall detected (experimental)',
+    'unconscious': 'Possible loss of consciousness (experimental)',
+    'seizure': 'Possible seizure (experimental)',
+    'stroke_signs': 'Possible stroke signs, FAST (experimental)',
+    'catatonia': 'Person motionless while upright for a long time',
+    'bathroom_overstay': 'Long stay in the bathroom',
+    'late_wake': 'Resident has not got up at the usual time',
+    'agitation': 'Restlessness during sleeping hours',
     'heating_on': 'Thermostat: heating on', 'heating_off': 'Thermostat: heating off',
     'cooling_on': 'Thermostat: ventilation / open window', 'cooling_off': 'Thermostat: ventilation off',
     'lights_on': 'Lights on', 'lights_off': 'Lights off',
@@ -57,7 +67,7 @@ NOTIFICATION_DEFAULTS = {
 }
 DATA_LABELS = {'source': 'Source:', 'temperature': 'Temperature (°C):', 'low': 'Heating threshold (°C):',
                'high': 'Ventilation threshold (°C):', 'occupancy': 'Presence:', 'minutes': 'Minutes:'}
-ALARM_KINDS = ('emergency_help', 'intrusion_alert', 'gas_alert', 'possible_fall')
+ALARM_KINDS = ('emergency_help', 'intrusion_alert', 'gas_alert', 'possible_fall', 'unconscious', 'seizure', 'stroke_signs')
 SMTP_SECURITY = ('starttls', 'tls', 'none')
 LOW_INTERVAL = 60          # seconds between low-importance messages of one kind
 HIGH_RETRIES = (5, 20)     # waits before the 2nd and 3rd attempt

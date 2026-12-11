@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{{ _('Automations') }}{% endblock %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow">{{ _('ADMINISTRATION') }}</p><h1>{{ _('Automations') }}</h1><p class="intro">{{ _('Thermostat, motion lighting and hand gestures. All commands are logical states until physical outputs are wired and approved.') }}</p></div><a class="button-link" href="{{ nav_url('management.automation') }}">{{ _('Refresh') }}</a></header>
+<header class="page-header"><div><p class="eyebrow">{{ _('ADMINISTRATION') }}</p><h1>{{ _('Automations') }}</h1><p class="intro">{{ _('Thermostat, motion lighting and hand gestures. Commands stay logical states, except lights configured under Doors and lights.') }}</p></div><a class="button-link" href="{{ nav_url('management.automation') }}">{{ _('Refresh') }}</a></header>
 {% if error %}<p class="notice" role="alert"><strong>{{ _(error) }}</strong></p>{% endif %}
 {% if notice %}<p class="notice success" role="status">{{ _(notice) }}</p>{% endif %}
 {% if home %}<section class="app-panel"><h2>{{ _('Current state') }}</h2>

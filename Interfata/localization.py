@@ -32,7 +32,8 @@ def translate(message, **values):
 
 
 ACTION_PREFIXES = ('No physical mapping or confirmed safe state is configured.',
-                   'Logical state only; no physical output is configured.')
+                   'Logical state only; no physical output is configured.',
+                   'Command queued for configured outputs; the Arduino confirms each one.')
 
 
 def action_reason(message, values=None):

@@ -4,6 +4,7 @@
 #include HOME_SENSOR_SKETCH
 uint32_t fakeMillis = 0;
 int writes = 0, relayLevel = -1, pinModeCalls = 0;
+int pinLevels[70] = {}, pinWrites[70] = {};
 FakeSerial Serial, Serial1;
 FakeSPI SPI;
 
@@ -28,7 +29,8 @@ int main() {
       "{\"cmd\":null,\"id\":\"11111111111111111111111111111111\"}"}) assert(!parses(raw));
   assert(!parses(std::string(500, 'x')));
   setup();
-  assert(writes == 1 && relayLevel == HIGH && pinModeCalls == 1);
+  assert(writes == 1 && relayLevel == HIGH && pinModeCalls == 9);
+  for (int pin = 22; pin <= 29; ++pin) assert(pinWrites[pin] == 1 && pinLevels[pin] == LOW);
   loop(); assert(link.payloads.empty());
   link.online = true; link.session = 1;
   fakeMillis = 2000; loop(); loop();
@@ -58,6 +60,32 @@ int main() {
   assert(intervalDht == 2000 && intervalGas == 250 && intervalTelemetry == 3000 && writes == 3);
   command("PARAMS 1 1 1", "77777777777777777777777777777777"); loop();
   assert(intervalDht == 2000 && intervalGas == 250 && intervalTelemetry == 3000 && writes == 3);
+  // Allowlisted outputs: explicit level, bounded pulse/blink, rejected pins and syntax.
+  uint8_t pin; bool on; uint16_t a, b, n;
+  assert(parseOutput("OUT 22 1", pin, on) && pin == 22 && on);
+  assert(parsePulse("PULSE 23 500 500 3", pin, a, b, n) && pin == 23 && a == 500 && b == 500 && n == 3);
+  for (const auto& raw : {"OUT 22 2", "OUT 22", "OUT 222 1", "OUT  22 1", "OUT 22 1 x", "OUT -22 1"})
+    assert(!parseOutput(raw, pin, on));
+  for (const auto& raw : {"PULSE 23 99 0 1", "PULSE 23 10001 0 1", "PULSE 23 500 50 2", "PULSE 23 500 0 2",
+      "PULSE 23 500 500 0", "PULSE 23 500 500 601", "PULSE 23 500 500", "PULSE 23 500 500 3 x"})
+    assert(!parsePulse(raw, pin, a, b, n));
+  command("OUT 22 1", "c1111111111111111111111111111111"); loop(); loop();
+  assert(pinLevels[22] == HIGH);
+  command("OUT 30 1", "c2222222222222222222222222222222"); loop(); loop();
+  assert(pinWrites[30] == 0);  // not on the allowlist: error reply, no write
+  command("PULSE 23 500 500 2", "c3333333333333333333333333333333"); loop();
+  assert(pinLevels[23] == HIGH);
+  fakeMillis += 500; loop(); assert(pinLevels[23] == LOW);
+  fakeMillis += 500; loop(); assert(pinLevels[23] == HIGH);
+  fakeMillis += 500; loop(); assert(pinLevels[23] == LOW);
+  fakeMillis += 5000; loop(); assert(pinLevels[23] == LOW);  // finished, stays off
+  command("PULSE 4 1000 0 1", "c4444444444444444444444444444444"); loop();
+  assert(relayOn && relayLevel == LOW);  // relay stays active-low through the table
+  link.online = false; fakeMillis += 1000; loop();
+  assert(!relayOn && relayLevel == HIGH);  // a pulse finishes off even while offline
+  link.online = true; loop();
+  command("OUT 22 0", "c5555555555555555555555555555555"); loop(); loop();
+  assert(pinLevels[22] == LOW);
   command("ENROLL", "88888888888888888888888888888888"); loop();
   assert(!strcmp(enrollmentId, "88888888888888888888888888888888"));
   rfid.card = true; fakeMillis += 100; loop();

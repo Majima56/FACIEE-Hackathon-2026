@@ -175,3 +175,51 @@ D40–D43 below. This is a proposed integration, not newly user-confirmed policy
   Transport is polling of the analysed frame plus its markers (no MJPEG stream,
   no extra encoding unless rotated), frames only in memory while watched. This
   supersedes the earlier "no HTTP video endpoint" property (see Security.md).
+
+## 2026-12-11 care alerts and door/light outputs (user request)
+
+- **D50 — Requested by the user / implemented, workstation unit tests only:**
+  caretaker alerts selectable in Manage → Care alerts (`/manage/care`), each off by
+  default except falls (which keeps its earlier behaviour): late wake-up, long
+  bathroom stay (PIR or camera, one sensor set so it replaces their use elsewhere),
+  motionless standing (catatonia), possible loss of consciousness (lying still
+  outside sleep hours or after a fall), possible seizure (rhythmic motion from every
+  camera frame at quarter resolution), stroke signs per FAST (face asymmetry
+  against the person's own baseline with the optional face landmarker; arm drift
+  when both arms are raised). All are heuristics with uncalibrated thresholds, sent
+  as high-importance notifications that ask for a check in person; none is a
+  medical device. **Psychosis:** no rule detects psychotic episodes (no reliable
+  observable signal from one camera and one PIR); instead an optional night
+  restlessness indicator (movement in ≥70% of the minutes of a 10–180 min window
+  between bed and wake time, alarm disarmed; no light flashing) reports a behaviour
+  change without claiming a cause. **Abandoned:** the FAST speech criterion (no
+  microphone).
+  Psychosis signs versus the available sensors (one CSI camera, one PIR, RFID, no
+  microphone): hallucinations, delusions and disorganised speech/thought are
+  reported or heard, not seen, so they need conversation or audio; responding to
+  unseen stimuli (talking to no one, startled looks) needs audio and gaze tracking
+  that one ceiling/room camera at 3 fps cannot provide reliably; behavioural signs
+  that are observable are covered by existing rules: psychomotor agitation and
+  night-time disorganised activity (restlessness indicator) and catatonic immobility
+  (catatonia rule). No validated method infers a psychotic episode from such
+  movement alone, and a false "psychosis" label is harmful, so the interface names
+  the observation, not the condition. **No model conversion:** the MediaPipe `.task` models are already
+  float16 TFLite run by XNNPACK on the Pi's CPU; an int8 conversion would need the
+  unpublished training pipeline and gives little on a Cortex-A72. The face model
+  already exists on the Pi (`~/Hackathon/Hearth-Berry/models/face/`); nothing was
+  downloaded. Face landmarks run about once a second and only while the stroke rule
+  is on; the rhythm sampler decodes frames only while the seizure rule is on.
+- **D51 — Requested by the user / implemented, host-simulated firmware and unit
+  tests only:** doors and lights become configurable outputs (Manage → Doors and
+  lights, `/manage/outputs`): each has a module (IoT device name) and a pin from the
+  firmware allowlist (D4 relay, D22–D29), off until enabled. Doors open with a
+  bounded pulse; triggers are the console/caretaker, a registered card scan and PIR
+  motion while disarmed, but **card-only and motion opening are allowed only for
+  doors marked interior**: exterior doors open only from the card+PIN console or by
+  the caretaker. Lights can follow motion lighting and/or flash for chosen alerts
+  (intrusion, gas, help request, fall and the D50 alerts) at 1 Hz, below the 3 Hz
+  photosensitivity guideline, for residents who cannot hear an alarm; afterwards
+  automatic lights return to their logical state. The design takes several modules,
+  but the runtime starts one IoT worker, so outputs on other modules show as not
+  connected. Commands are never retried; outcomes show as confirmed only after the
+  Arduino replies.

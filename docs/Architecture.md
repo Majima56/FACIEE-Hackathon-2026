@@ -362,3 +362,19 @@ loads the frame for the id it received and draws markers in an SVG layer, so
 markers always belong to the displayed image; the image rate equals the
 inference rate (`--vision-fps`, default 3), not the camera rate. AI observation
 cards moved from the overview to this page and double as marker switches.
+
+## Care alerts and door/light outputs — 2026-12-11
+
+- Vision thread: `Inference` adds `ai/behaviour.py` features (posture, motion,
+  arms, optional face asymmetry from `face_landmarker.task` about once a second when
+  `home.care_needs()['face']`). `VisionWorker` runs `ai/motion.RhythmSampler` on every
+  camera frame while the seizure rule is on and passes both to
+  `HomeEngine.consume_care()`.
+- `policies/care.py` (`CarePolicy`) holds the rules: camera rules on each analysed
+  frame, routine rules (bathroom, late wake) on the acquisition tick; presence from
+  PIR rising edges, camera people and card scans. Intents are notification kinds.
+- `actions/outputs.py` (`OutputController`) maps intents to configured outputs:
+  `ActionDispatcher(actuator=HomeEngine._actuate)`; `IoTWorker(outputs=)` attaches its
+  module, learns pins from `INFO`, sends at most one queued output command per loop
+  after management commands and reports replies. Settings live in the management
+  SQLite `settings` table (`care`, `outputs`).

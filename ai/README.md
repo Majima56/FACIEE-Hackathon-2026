@@ -124,3 +124,22 @@ in memory and only while that page is open; nothing is stored. Image rate equals
 `--vision-fps`. Markers are drawn in the browser from normalised landmarks, so
 they match the shown image; with `--camera-rotation` the rotated image is
 re-encoded once per frame only while someone watches. See docs/Security.md.
+
+## Care features — 2026-12-11
+
+- `behaviour.py`: per-frame posture (standing, sitting, upright, lying, unknown),
+  motion in torso lengths per second (matched to the previous frame's person), wrist
+  heights for the arm-drift test, and face asymmetry (mouth corners and eye line,
+  frontal faces only). No camera or model imports.
+- `motion.py`: `RhythmSampler` decodes every camera frame at quarter-size greyscale
+  (`IMREAD_REDUCED_GRAYSCALE_4`) inside the largest person's box, only while the
+  seizure rule is enabled; `MotionRhythm` finds the dominant rhythm over 10 s. The
+  energy signal peaks twice per movement cycle, so at 10 fps it sees jerks of about
+  0.8–2.5 Hz (faster ones alias into the band).
+- Optional face model: `--face-model`, default
+  `<models-dir>/face/face_landmarker.task`; skipped if the file is missing. It runs
+  about once a second and only while the stroke rule is on. On the Pi the model is in
+  `~/Hackathon/Hearth-Berry/models/face/`, so pass `--models-dir
+  ~/Hackathon/Hearth-Berry/models` (the default is still `~/Hackathon/2026/models`).
+- The rules live in `policies/care.py`; thresholds are uncalibrated. Not measured
+  on the Pi: CPU with the face model and rhythm sampler enabled.

@@ -4,10 +4,12 @@ from contextlib import ExitStack
 import math
 from pathlib import Path
 
+from ai.behaviour import BehaviourAnalyzer
 from ai.falls import FallTracker
 from core.vision import HandSignal, VisionResult
 
 MIN_VISIBILITY = .5
+FACE_INTERVAL = 1.0      # seconds between face-landmark runs (FAST only; ~1 fps is enough)
 
 
 def _point(landmark, visibility=False):
@@ -38,7 +40,7 @@ def _box(points):
 
 
 class Inference:
-    def __init__(self, gesture_model, pose_model, *, rotation=0, max_people=4):
+    def __init__(self, gesture_model, pose_model, *, rotation=0, max_people=4, face_model=None, wants=None):
         if gesture_model is None:
             raise ValueError('Set --gesture-model to the existing .task file')
         self.gesture_model, self.pose_model = Path(gesture_model), Path(pose_model)
@@ -47,6 +49,13 @@ class Inference:
         self.last_timestamp = -1
         self.falls = FallTracker(max_people)
         self.overlay, self._shown = None, None
+        # Optional FAST face model: loaded only if the file exists, run only when wanted().
+        self.face_model = Path(face_model) if face_model else None
+        self.wants = wants or (lambda: {})
+        self.faces = None
+        self._face_at = None
+        self.behaviour = BehaviourAnalyzer()
+        self.signals = None
 
     def __enter__(self):
         for label, path in (('gesture', self.gesture_model), ('pose', self.pose_model)):
@@ -70,6 +79,11 @@ class Inference:
                     running_mode=vision.RunningMode.VIDEO, num_poses=self.max_people,
                     min_pose_detection_confidence=.5, min_pose_presence_confidence=.5,
                     min_tracking_confidence=.5)))
+            if self.face_model is not None and self.face_model.is_file():
+                self.faces = self.stack.enter_context(vision.FaceLandmarker.create_from_options(
+                    vision.FaceLandmarkerOptions(
+                        base_options=BaseOptions(model_asset_path=str(self.face_model)),
+                        running_mode=vision.RunningMode.VIDEO, num_faces=1)))
         except Exception:
             self.stack.close()
             raise
@@ -110,6 +124,13 @@ class Inference:
             flags = self.falls.pose_flags
             people.append({'box': _box(points), 'points': points,
                            'fall': flags[index] if index < len(flags) else None})
+        face = None
+        if (self.faces is not None and self.wants().get('face')
+                and (self._face_at is None or frame.received_at - self._face_at >= FACE_INTERVAL)):
+            self._face_at = frame.received_at
+            faces = self.faces.detect_for_video(image, timestamp).face_landmarks
+            face = faces[0] if faces else None
+        self.signals = self.behaviour.update(frame.received_at, poses, face)
         # Geometry for the caretaker live view (ai/feed.py); never stored or logged.
         self.overlay = {'hands': hand_marks, 'people': people, 'fall': fall}
         self._shown = bgr

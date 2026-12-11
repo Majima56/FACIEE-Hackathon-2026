@@ -26,6 +26,6 @@
 <tr><th scope="row">{{ _('Gas alert reset') }}</th><td>{{ _('Caretaker reset required' if home.parameters.gas_manual_reset else 'Automatic after cooldown') }}</td></tr>
 <tr><th scope="row">{{ _('Alarm exit delay') }}</th><td>{{ home.parameters.arm_delay|round(1) }} s</td></tr>
 </table></section>
-<section class="app-panel"><h2>{{ _('Action outcomes') }}</h2><p>{{ _('Physical door, cutoff, ventilation and siren mappings are not configured. Unsupported outputs are blocked; the software does not claim that they operated.') }}</p>{% with outcomes=home.actions %}{% include 'outcomes.html' %}{% endwith %}</section>
+<section class="app-panel"><h2>{{ _('Action outcomes') }}</h2><p>{{ _('Door requests reach only the doors configured under Doors and lights, and an outcome is confirmed only when the Arduino replies. Gas cutoff, ventilation and siren mappings are not configured and stay blocked.') }}</p>{% with outcomes=home.actions %}{% include 'outcomes.html' %}{% endwith %}</section>
 {% else %}<section class="app-panel"><p>{{ _('The household policy engine is not running. Start the integrated application with a sensor source.') }}</p></section>{% endif %}
 {% endblock %}

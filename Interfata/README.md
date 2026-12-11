@@ -589,3 +589,16 @@ is a switch (`data-marker-toggle`: `hands`, `people`, `fall`) for its marker lay
 the state lives only in the page. Pause stops polling, and the server then stops
 keeping frames after 10 s. Marker colours (`--mark-*`) are the same in every theme
 so they stay recognisable on camera images. Basic view: text table only.
+
+## Care alerts and doors/lights pages — 2026-12-11
+
+- `/manage/care` (`care.html`): switches and limits for each care alert, a status
+  table (off, sensor unavailable, monitoring, recent alert), and the reasons why
+  psychosis detection and the FAST speech check are not offered. Saving applies at
+  once through `HomeEngine.configure_care`.
+- `/manage/outputs` (`outputs.html`): Arduino modules (with firmware-confirmed pins),
+  door/light outputs (module, pin, triggers, last command, test buttons), the
+  add/edit form (`?edit=<id>`) and light-alert events. All ordinary forms with CSRF,
+  caretaker-only; works in the Dillo basic view.
+- Console, Household and Automations texts change when outputs are configured. New
+  strings are in `ro.json`; the Romanian UI uses "îngrijitor" for caretaker.

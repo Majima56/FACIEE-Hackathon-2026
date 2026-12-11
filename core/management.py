@@ -23,7 +23,9 @@ import uuid
 from werkzeug.security import check_password_hash, generate_password_hash
 from core.notifications import notification_settings
 from core.residents import ResidentSessions, pin_hash
+from actions.outputs import FLAGS, LIGHT_ALERT_EVENTS, output_entry, output_settings
 from policies.automation import automation_settings
+from policies.care import care_settings
 
 CARETAKER_USERNAMES = ('caretaker', 'admin')
 ROLES = ('administrator', 'resident')
@@ -99,6 +101,7 @@ class Management:
         self.state, self.config, self.clock = state, config, clock
         self.home = None
         self.notifier = None
+        self.outputs = None        # actions.outputs.OutputController, set by the runtime
         self._lock = RLock()
         self._failures = deque(maxlen=10)
         self._job = None
@@ -147,6 +150,110 @@ class Management:
         if self.home is not None:
             self.home.configure(value)
         return value
+
+    def _save(self, key, value):
+        with self._lock, self._db() as db:
+            db.execute('INSERT OR REPLACE INTO settings VALUES (?, ?)', (key, json.dumps(value, allow_nan=False)))
+
+    def care_settings(self):
+        """Caretaker alert rules (defaults if never saved or if the stored copy is invalid)."""
+        try:
+            return care_settings(self._stored('care'))
+        except ValueError:
+            return care_settings()
+
+    def save_care(self, form):
+        value = care_settings(form, form=True)
+        self._save('care', value)
+        if self.home is not None:
+            self.home.configure_care(value)
+        return value
+
+    def output_settings(self, extra_module=None):
+        """Modules, door/light outputs and light alerts. An invalid stored copy disables all outputs."""
+        try:
+            value = output_settings(self._stored('outputs'))
+        except ValueError:
+            value = output_settings()
+        if extra_module and extra_module not in value['modules'] and len(value['modules']) < 8:
+            value['modules'].append(extra_module)
+        return value
+
+    def _store_outputs(self, value):
+        value = output_settings(value)
+        self._save('outputs', value)
+        if self.outputs is not None:
+            self.outputs.configure(value)
+        return value
+
+    def _current_outputs(self):
+        return self.outputs.snapshot()['settings'] if self.outputs is not None else self.output_settings()
+
+    def add_module(self, name):
+        with self._lock:
+            value = self._current_outputs()
+            name = str(name or '').strip()
+            if name in value['modules']:
+                raise ValueError('That module is already listed')
+            value['modules'].append(name)
+            return self._store_outputs(value)
+
+    def remove_module(self, name):
+        with self._lock:
+            value = self._current_outputs()
+            if name not in value['modules']:
+                raise ValueError('Unknown module')
+            if any(o['module'] == name for o in value['outputs']):
+                raise ValueError('Remove the outputs on this module first')
+            value['modules'].remove(name)
+            return self._store_outputs(value)
+
+    def save_output(self, form):
+        with self._lock:
+            value = self._current_outputs()
+            raw = {key: form.get(key) for key in ('id', 'name', 'kind', 'module', 'pin', 'enabled', 'open_ms',
+                                                    *FLAGS['door'], *FLAGS['light'])}
+            entry = output_entry(raw, value['modules'])
+            if raw['id'] and not any(o['id'] == entry['id'] for o in value['outputs']):
+                raise ValueError('Unknown output')
+            others = [o for o in value['outputs'] if o['id'] != entry['id']]
+            if len(others) >= 32:
+                raise ValueError('At most 32 outputs')
+            value['outputs'] = others + [entry]
+            return self._store_outputs(value)
+
+    def delete_output(self, identifier):
+        with self._lock:
+            value = self._current_outputs()
+            kept = [o for o in value['outputs'] if o['id'] != identifier]
+            if len(kept) == len(value['outputs']):
+                raise ValueError('Unknown output')
+            value['outputs'] = kept
+            return self._store_outputs(value)
+
+    def save_light_alert(self, form):
+        with self._lock:
+            value = self._current_outputs()
+            value['light_alert'] = {'enabled': form.get('enabled') in ('on', 'true', '1'),
+                                    'events': [e for e in LIGHT_ALERT_EVENTS if form.get(f'event_{e}') in ('on', 'true', '1')],
+                                    'seconds': form.get('seconds')}
+            return self._store_outputs(value)
+
+    def test_output(self, identifier, action):
+        """Caretaker-initiated test; the caretaker is present and decides (exterior doors included)."""
+        if self.outputs is None:
+            raise ValueError('Outputs are not available in this mode')
+        output = next((o for o in self.outputs.snapshot()['settings']['outputs'] if o['id'] == identifier), None)
+        if output is None:
+            raise ValueError('Unknown output')
+        if not output['enabled']:
+            raise ValueError('Enable the output before testing it')
+        allowed = {'door': ('open',), 'light': ('on', 'off', 'flash')}[output['kind']]
+        if action not in allowed:
+            raise ValueError('Unknown output action')
+        queued, message = self.outputs.request(output, action, seconds=10 if action == 'flash' else None)
+        if not queued:
+            raise ValueError(message)
 
     def notification_settings(self):
         """Current contact settings, including secrets; never pass to a template."""
@@ -437,6 +544,9 @@ class Management:
                     self._last_scan_at = received
                     if card and not event.get('enrollment_id'):
                         self.residents.observe(card[0], received)
+                        if self.home is not None:
+                            # Only interior doors marked "card" react; never exterior doors.
+                            self.home.card_scanned()
                     if (self._enrollment and received >= self._enrollment['started']
                             and event.get('enrollment_id') == self._enrollment['id']):
                         enrollment = self._enrollment

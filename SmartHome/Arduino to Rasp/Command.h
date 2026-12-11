@@ -69,3 +69,38 @@ inline bool parseIntervals(const char* cmd, uint32_t& dht, uint32_t& gas, uint32
   }
   dht = values[0]; gas = values[1]; telemetry = values[2]; return true;
 }
+
+// Unsigned decimal field of 1..maxDigits digits; advances p. No signs or overflow.
+inline bool commandNumber(const char*& p, uint8_t maxDigits, uint32_t& value) {
+  value = 0; uint8_t digits = 0;
+  while (*p >= '0' && *p <= '9') {
+    if (++digits > maxDigits) return false;
+    value = value * 10 + (uint32_t)(*p++ - '0');
+  }
+  return digits > 0;
+}
+
+// OUT <pin> <0|1>. The pin is checked against the firmware's own allowlist by the caller.
+inline bool parseOutput(const char* cmd, uint8_t& pin, bool& on) {
+  if (strncmp(cmd, "OUT ", 4)) return false;
+  const char* p = cmd + 4; uint32_t value, level;
+  if (!commandNumber(p, 2, value) || *p++ != ' ' || !commandNumber(p, 1, level) || *p || level > 1) return false;
+  pin = (uint8_t)value; on = level == 1; return true;
+}
+
+// PULSE <pin> <on_ms> <off_ms> <count>: on 100..10000 ms, off 0 or 100..10000 ms,
+// count 1..600; repeated pulses need an off phase. Bounded so an output always returns off.
+inline bool parsePulse(const char* cmd, uint8_t& pin, uint16_t& onMs, uint16_t& offMs, uint16_t& count) {
+  if (strncmp(cmd, "PULSE ", 6)) return false;
+  const char* p = cmd + 6; uint32_t value[4];
+  for (uint8_t i = 0; i < 4; ++i) {
+    if (!commandNumber(p, i == 0 ? 2 : 5, value[i])) return false;
+    if (i < 3) { if (*p++ != ' ') return false; }
+    else if (*p) return false;
+  }
+  if (value[1] < 100 || value[1] > 10000 || value[2] > 10000 || (value[2] && value[2] < 100)
+      || value[3] < 1 || value[3] > 600 || (value[3] > 1 && !value[2])) return false;
+  pin = (uint8_t)value[0]; onMs = (uint16_t)value[1]; offMs = (uint16_t)value[2]; count = (uint16_t)value[3];
+  return true;
+}
+

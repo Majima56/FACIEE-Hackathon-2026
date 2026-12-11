@@ -58,7 +58,7 @@ def register_console(app, state, manager):
                     raise ValueError('The household policy worker is not running')
                 manager.home.request(action, role=resident.role, verified=True)
                 message = (manager.emergency_message() if action == 'emergency' else
-                           'Request queued. Refresh to see the policy result; no physical door or siren output is configured.')
+                           'Request queued. Refresh to see the policy result and whether a configured output was confirmed.')
             except ValueError as exc:
                 error = str(exc)
         home = manager.home.snapshot() if manager.home else None

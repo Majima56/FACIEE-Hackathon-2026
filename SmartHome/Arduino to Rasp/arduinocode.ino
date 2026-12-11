@@ -3,6 +3,8 @@
  * Build instructions and application schemas: PROTOCOL.md.
  * Serial1 belongs exclusively to IoTLink; USB Serial is diagnostics only.
  * Pi owns decisions. No relay automation. Pin assignments preserved from source.
+ * Outputs (doors, lights) switch only on explicit OUT/PULSE commands, only on the
+ * compiled-in OUTPUT_PINS allowlist, and start off at boot. Pi decides when.
  */
 #include <SPI.h>
 #include <MFRC522.h>
@@ -18,6 +20,13 @@
 #define PIN_RFID_SS 48
 #define PIN_RFID_RST 49
 #define RELEU_ACTIV_LOW true
+
+// Output allowlist: the relay plus free Mega header pins D22-D29 (active-high).
+// Check wiring, voltage and the actuator's safe state before connecting a load.
+const uint8_t OUTPUT_PINS[] = {PIN_RELEU, 22, 23, 24, 25, 26, 27, 28, 29};
+const uint8_t OUTPUT_COUNT = sizeof OUTPUT_PINS / sizeof OUTPUT_PINS[0];
+struct OutputState { bool on; uint16_t onMs, offMs, remaining; uint32_t next; };
+OutputState outputs[OUTPUT_COUNT] = {};
 
 DHT dht(PIN_DHT, DHT11);
 MFRC522 rfid(PIN_RFID_SS, PIN_RFID_RST);
@@ -63,9 +72,43 @@ void onCommand(const uint8_t* data, uint16_t size, bool duplicate) {
   }
 }
 
+int8_t outputIndex(uint8_t pin) {
+  for (uint8_t i = 0; i < OUTPUT_COUNT; ++i) if (OUTPUT_PINS[i] == pin) return i;
+  return -1;
+}
+
+void writeOutput(uint8_t i, bool on) {
+  const bool activeLow = OUTPUT_PINS[i] == PIN_RELEU && RELEU_ACTIV_LOW;
+  digitalWrite(OUTPUT_PINS[i], (on != activeLow) ? HIGH : LOW);
+  outputs[i].on = on;
+  if (OUTPUT_PINS[i] == PIN_RELEU) relayOn = on;
+}
+
 void writeRelay(bool on) {
-  digitalWrite(PIN_RELEU, (on != RELEU_ACTIV_LOW) ? HIGH : LOW);
-  relayOn = on;
+  outputs[0].remaining = 0;  // An explicit state cancels a running pulse.
+  writeOutput(0, on);
+}
+
+// Non-blocking pulse/blink service; every pulse ends with the output off.
+void servicePulses(uint32_t now) {
+  for (uint8_t i = 0; i < OUTPUT_COUNT; ++i) {
+    OutputState& o = outputs[i];
+    if (!o.remaining || (int32_t)(now - o.next) < 0) continue;
+    if (o.on) {
+      writeOutput(i, false);
+      if (--o.remaining) o.next = now + o.offMs;
+    } else {
+      writeOutput(i, true);
+      o.next = now + o.onMs;
+    }
+    if (OUTPUT_PINS[i] == PIN_RELEU) telemetryDue = true;
+  }
+}
+
+void outputList(char* out, size_t cap) {
+  size_t n = 0; out[0] = 0;
+  for (uint8_t i = 0; i < OUTPUT_COUNT && n + 4 < cap; ++i)
+    n += snprintf(out + n, cap - n, i ? ",%u" : "%u", OUTPUT_PINS[i]);
 }
 
 void sampleDht() {
@@ -108,12 +151,26 @@ void executeCommand() {
   const char* type = "error";
   uint32_t requestedDht, requestedGas, requestedTelemetry;
   bool parameters = parseIntervals(cmd, requestedDht, requestedGas, requestedTelemetry);
+  uint8_t pin = 0; bool level = false; uint16_t onMs = 0, offMs = 0, count = 0;
+  const bool setOutput = parseOutput(cmd, pin, level);
+  const bool pulse = !setOutput && parsePulse(cmd, pin, onMs, offMs, count);
+  const int8_t output = (setOutput || pulse) ? outputIndex(pin) : -1;
   if (parameters) {
     intervalDht = requestedDht; intervalGas = requestedGas; intervalTelemetry = requestedTelemetry;
     telemetryDue = true;
   }
   strcpy(fields, "\"msg\":\"unsupported command\"");
-  if (!strcmp(cmd, "RELAY 1") || !strcmp(cmd, "RELAY 0")) {
+  if ((setOutput || pulse) && output < 0) {
+    strcpy(fields, "\"msg\":\"output pin not allowed\"");
+  } else if (setOutput || pulse) {
+    OutputState& o = outputs[output];
+    o.remaining = 0;
+    writeOutput(output, pulse ? true : level);
+    if (pulse) { o.onMs = onMs; o.offMs = offMs; o.remaining = count; o.next = millis() + onMs; }
+    type = "output";
+    snprintf(fields, sizeof fields, "\"pin\":%u,\"on\":%d,\"pulse\":%d", pin, o.on ? 1 : 0, pulse ? 1 : 0);
+    if (pin == PIN_RELEU) telemetryDue = true;
+  } else if (!strcmp(cmd, "RELAY 1") || !strcmp(cmd, "RELAY 0")) {
     writeRelay(cmd[6] == '1');
     type = "relay"; snprintf(fields, sizeof fields, "\"on\":%d", relayOn ? 1 : 0);
     telemetryDue = true;
@@ -135,8 +192,9 @@ void executeCommand() {
     type = "relay"; snprintf(fields, sizeof fields, "\"on\":%d", relayOn ? 1 : 0);
   } else if (!strcmp(cmd, "INFO") || parameters) {
     type = "info";
-    snprintf(fields, sizeof fields, "\"fw\":\"iot-2\",\"rfid_enrollment\":1,\"telemetry_ms\":%lu,\"dht_ms\":%lu,\"gas_ms\":%lu",
-             (unsigned long)intervalTelemetry, (unsigned long)intervalDht, (unsigned long)intervalGas);
+    char pins[40]; outputList(pins, sizeof pins);
+    snprintf(fields, sizeof fields, "\"fw\":\"iot-2\",\"rfid_enrollment\":1,\"outputs\":\"%s\",\"telemetry_ms\":%lu,\"dht_ms\":%lu,\"gas_ms\":%lu",
+             pins, (unsigned long)intervalTelemetry, (unsigned long)intervalDht, (unsigned long)intervalGas);
   }
   if (!strcmp(cmd, "READ ALL")) fullTelemetry(out, sizeof out, pendingCommand.id);
   else snprintf(out, sizeof out, "{\"ts\":%lu,\"type\":\"%s\",\"id\":\"%s\",%s}",
@@ -150,9 +208,11 @@ void setup() {
   Serial.begin(115200);
   Serial1.begin(115200);
   pinMode(PIN_PIR, INPUT);
-  // Set the output latch before making the relay pin an output.
-  writeRelay(false);
-  pinMode(PIN_RELEU, OUTPUT);
+  // Set each output latch (off) before making the pin an output.
+  for (uint8_t i = 0; i < OUTPUT_COUNT; ++i) {
+    writeOutput(i, false);
+    pinMode(OUTPUT_PINS[i], OUTPUT);
+  }
   dht.begin(); SPI.begin(); rfid.PCD_Init();
   motion = digitalRead(PIN_PIR) == HIGH;
   gasRaw = analogRead(PIN_GAZ_ANALOG);
@@ -196,6 +256,7 @@ void loop() {
   link.poll();
   reportLinkStatus();
   uint32_t now = millis();
+  servicePulses(now);  // Runs offline too, so a started pulse always finishes off.
   if (enrollmentId[0] && (int32_t)(now - enrollmentUntil) >= 0) enrollmentId[0] = 0;
   // The DHT library masks interrupts for the timing capture. Avoid starting it
   // while Serial1 is handling an AT transaction or an incomplete input frame.

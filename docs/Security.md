@@ -301,3 +301,25 @@ can watch the camera while the application runs, so the camera's field of view
 should exclude private areas, and remote access must stay behind TLS (no
 plaintext remote HTTP, as before). Bandwidth and Pi CPU with a real viewer are
 untested.
+
+## Door and light outputs, care alerts — 2026-12-11 (workstation-tested only)
+
+- Physical outputs now exist (D51). Every output is off until a caretaker adds and
+  enables it; pins outside the firmware allowlist are refused by both the Pi and the
+  Arduino; every listed pin is written off at boot; pulses end off even offline.
+- Door policy: a card UID alone is not authentication and motion is not consent, so
+  card-only and motion triggers are refused by validation for doors not marked
+  interior. Exterior doors open only from an authenticated card+PIN console session
+  or a caretaker session (including the page's test button). Remote caretaker access
+  still requires HTTPS or localhost; opening an entrance remotely is therefore
+  possible for the caretaker and should be considered before enabling an exterior
+  door. Automatic door opening has a 10 s cooldown and runs on motion only while the
+  alarm is disarmed.
+- Commands are not retried; a lost reply is reported as timed out or unknown, never
+  as success. A command queued for a module that has not confirmed its pins in the
+  current session is refused.
+- The bathroom rule can use the camera; frames are still never stored, but this is a
+  privacy decision for the resident. Care alerts are untrusted heuristics, not safety
+  or medical functions; notification texts ask for a check in person.
+- Not verified: wiring, voltages, safe state of door strikes/lamp drivers, behaviour
+  of the real relay/door hardware, false-alarm rates of the care rules.

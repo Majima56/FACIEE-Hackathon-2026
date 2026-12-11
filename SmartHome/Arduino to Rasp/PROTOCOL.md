@@ -289,3 +289,28 @@ untagged event or scan from an older window cannot enroll, even if newly receive
 Enrollment stays blocked on older firmware without the capability. No PIN, role,
 label or pairing secret is sent to Arduino; the reader still acquires events only.
 This command does not authenticate a UID or operate a door/relay.
+
+## Door and light outputs — 2026-12-11
+
+Status: host-simulated firmware tests and an AVR compile check with dummy secrets
+(Mega 2560: 23,594 B flash, 5,606 B globals). **Not uploaded and not tested on the
+board.** Pin assignments are an allowlist, not knowledge of what is wired.
+
+| `cmd` | Response on `event`, same `id` |
+| --- | --- |
+| `OUT <pin> <0\|1>` | `output`: `{"type":"output","pin":22,"on":1,"pulse":0,"id":…}` |
+| `PULSE <pin> <on_ms> <off_ms> <count>` | `output` with `"pulse":1` once the pulse starts; the firmware finishes it on its own (also while offline) and ends with the pin off |
+
+- Only pins compiled into `OUTPUT_PINS` are accepted: **D4** (the existing relay,
+  active-low, so `OUT 4 1` drives it LOW) and **D22–D29**. Others get
+  an `error` event with `"msg":"output pin not allowed"`. Every listed pin is written
+  off before `pinMode` at boot.
+- `PULSE` limits: `on_ms` 100–10000; `off_ms` 0 or 100–10000; `count` 1–600;
+  `count > 1` needs an off phase. A new `OUT`/`PULSE` or `RELAY` on the same pin
+  cancels a running pulse.
+- `INFO` adds `"outputs":"4,22,23,24,25,26,27,28,29"`. The Pi enables a configured
+  output only after the current session's `INFO` lists its pin, so older firmware
+  leaves outputs unavailable instead of receiving unknown commands.
+- The Pi (`actions/outputs.py`) sends a door opening as `PULSE <pin> <open_ms> 0 1`,
+  lights as `OUT`, and alert flashing as `PULSE <pin> 500 500 <n>` (1 Hz). It never
+  retries; an unanswered command is reported as timed out or unknown.

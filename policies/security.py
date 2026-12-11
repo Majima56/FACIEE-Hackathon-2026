@@ -26,7 +26,8 @@ class SecurityPolicy:
             self.state, self.deadline = 'disarmed', None
             return [ActionIntent('alarm_disarmed', 'Logical alarm disarmed by an authenticated request.')]
         if operation == 'door':
-            return [ActionIntent('door_unlock', 'Authenticated role may request access; this is not confirmation that a door opened.')]
+            return [ActionIntent('door_unlock', 'Authenticated role may request access; this is not confirmation that a door opened.',
+                                 {'trigger': 'console' if role == 'resident' else 'caretaker'})]
         raise ValueError('Unknown security operation')
 
     def evaluate(self, motion, now):

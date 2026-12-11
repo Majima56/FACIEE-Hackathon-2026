@@ -48,6 +48,14 @@ class FirmwareTests(unittest.TestCase):
         rfid = next(p for p in payloads if p['type'] == 'rfid')
         self.assertEqual(rfid['enrollment_id'], '8' * 32)
         self.assertTrue(any(p.get('rfid_enrollment') == 1 for p in payloads if p['type'] == 'info'))
+        info = next(p for p in payloads if p['type'] == 'info')
+        self.assertEqual(info['outputs'], '4,22,23,24,25,26,27,28,29')
+        outputs = [p for p in payloads if p['type'] == 'output']
+        self.assertEqual(outputs[0], {'ts': outputs[0]['ts'], 'type': 'output', 'id': 'c' + '1' * 31,
+                                      'pin': 22, 'on': 1, 'pulse': 0})
+        self.assertTrue(any(p.get('pulse') == 1 and p['pin'] == 23 for p in outputs))
+        refused = next(p for p in payloads if p.get('id') == 'c' + '2' * 31)
+        self.assertEqual((refused['type'], refused['msg']), ('error', 'output pin not allowed'))
         direct_gas = next(p for p in payloads if p['type'] == 'gas')
         self.assertEqual(direct_gas['sample_ts'], 2000)
 

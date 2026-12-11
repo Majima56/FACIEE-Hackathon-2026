@@ -73,3 +73,35 @@ publish or deploy without the outstanding tests and user approval.
   previous AVR build recorded 21,126 B flash and 5,422 B global SRAM; this is not
   evidence of physical validation of the merged system. The integrated HTTP/auth,
   Dillo, Pi performance and actual wiring remain release gates. See Progress.md.
+
+## Work in progress: care alerts, light alerts, door/light outputs (2026-12-11)
+
+Periodic progress log for the current goal (user request). Newest state last;
+the authoritative status after completion goes to `docs/Progress.md`.
+
+- Scope decisions: psychotic episodes are not detected as such (no reliable
+  observable signal with one camera and one PIR); an optional night restlessness
+  indicator (behaviour change, no cause claimed) is offered instead; FAST "slurred speech" abandoned (no
+  microphone in the hardware list). MediaPipe models stay float16 `.task`
+  (XNNPACK); no int8 conversion. `face_landmarker.task` already exists on the Pi
+  under `~/Hackathon/Hearth-Berry/models/face/` (no download needed). Note: the Pi
+  app now lives in `~/Hackathon/Hearth-Berry/` with its own `models/`, while
+  `main.py` still defaults to `~/Hackathon/2026/models` (pass `--models-dir`).
+- Security rule kept: card-only or motion-triggered door opening is allowed only
+  for doors marked interior; exterior doors open only from the card+PIN console or
+  a caretaker. Outputs are off by default and need explicit configuration.
+- [done, host-simulated + AVR compile] Firmware: `OUT <pin> <0|1>` and
+  `PULSE <pin> <on> <off> <count>` on a compiled-in allowlist (relay D4,
+  D22–D29, all off at boot); INFO advertises `outputs`. Mega build with dummy
+  secrets: 23,594 B flash, 5,606 B globals (2,586 B free). Not uploaded.
+- [done, unit tests] Pi side: `actions/outputs.py` (modules, door/light outputs, pins
+  learned from INFO per session, no retries), IoT worker routing, dispatcher actuator,
+  door triggers (console/caretaker, card and motion interior-only), 1 Hz light alerts.
+- [done, unit tests] Care alerts: `ai/behaviour.py` (posture/motion/face/arms),
+  `ai/motion.py` (rhythm from every frame, band corrected for 2x energy frequency),
+  `policies/care.py`, wired in Inference/VisionWorker/HomeEngine/runtime; optional
+  `--face-model`. Pages `/manage/care` and `/manage/outputs`, ro translations,
+  notifications. 209 tests OK (4 numpy tests skipped in the UI venv, pass with numpy).
+- [done] Docs: PROTOCOL (OUT/PULSE), Security, Design-decisions D50/D51,
+  Architecture, Progress, ai/ and Interfata/ READMEs. Goal complete on the
+  workstation; nothing tested on the Pi/Arduino; firmware not uploaded.

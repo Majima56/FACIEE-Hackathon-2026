@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Care alerts') }}{% endblock %}
+{% block content %}
+{% set titles = {'fall': 'Falls', 'late_wake': 'Still in bed after the usual wake time', 'bathroom': 'Long stay in the bathroom',
+                 'catatonia': 'Motionless while upright (catatonia)', 'unconscious': 'Possible loss of consciousness',
+                 'seizure': 'Possible epileptic seizure', 'stroke': 'Stroke signs (FAST)',
+                 'agitation': 'Restlessness during sleeping hours'} %}
+{% set states = {'off': 'Off', 'unavailable': 'Enabled, but the needed sensor is not available', 'monitoring': 'Monitoring', 'alert': 'Alert in the last 10 minutes'} %}
+<header class="page-header"><div><p class="eyebrow">{{ _('ADMINISTRATION') }}</p><h1>{{ _('Care alerts') }}</h1><p class="intro">{{ _('Alerts for the caretaker from the camera and the motion sensor. Every rule is an experimental indication that asks for a check in person; none is a medical device or a diagnosis.') }}</p></div><a class="button-link" href="{{ nav_url('management.care') }}">{{ _('Refresh') }}</a></header>
+{% if error %}<p class="notice" role="alert"><strong>{{ _(error) }}</strong></p>{% endif %}
+{% if notice %}<p class="notice success" role="status">{{ _(notice) }}</p>{% endif %}
+<section class="app-panel"><h2>{{ _('Current state') }}</h2>
+{% if status %}<table summary="{{ _('Care alert states') }}"><tr><th scope="col">{{ _('Alert') }}</th><th scope="col">{{ _('State') }}</th></tr>
+{% for detector in detectors %}<tr><th scope="row">{{ _(titles[detector]) }}</th><td>{% if status[detector] == 'alert' %}<strong>{{ _(states.alert) }}</strong>{% else %}{{ _(states[status[detector]]) }}{% endif %}</td></tr>
+{% endfor %}</table>
+<p>{{ _('Camera rules need the vision worker (--vision). Stroke signs also need the face model:') }} <strong>{{ _('available') if capabilities.face else _('not loaded') }}</strong>.</p>
+{% else %}<p>{{ _('The household policy engine is not running. Settings are saved and apply after the integrated application starts.') }}</p>{% endif %}
+<p>{{ _('Alerts go to the contacts in Notifications with high importance, and can flash the alert lights (Doors and lights).') }} <a href="{{ nav_url('management.notifications') }}">{{ _('Notifications') }}</a> · <a href="{{ nav_url('management.outputs') }}">{{ _('Doors and lights') }}</a></p></section>
+<form action="{{ nav_url('management.care') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="care">
+<section class="app-panel management-forms"><h2>{{ _('Falls') }}</h2>
+<p><label><input type="checkbox" name="fall_enabled"{% if settings.fall_enabled %} checked{% endif %}> {{ _('Alert the caretaker when the camera sees a possible fall') }}</label></p>
+<p>{{ _('A person whose body drops quickly from upright to lying. Furniture can hide a fall, and lying down quickly can look like one.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Daily routine') }}</h2>
+<p><label><input type="checkbox" name="late_wake_enabled"{% if settings.late_wake_enabled %} checked{% endif %}> {{ _('Alert when the resident is still in bed after the usual wake time') }}</label></p>
+<p><label for="wake_time">{{ _('Usual wake time (HH:MM)') }}</label> <input id="wake_time" name="wake_time" value="{{ settings.wake_time }}" size="6"></p>
+<p><label for="wake_grace_minutes">{{ _('Alert after a delay of (0–240 min)') }}</label> <input id="wake_grace_minutes" name="wake_grace_minutes" value="{{ settings.wake_grace_minutes }}" inputmode="numeric" size="5"></p>
+<p><label for="bed_time">{{ _('Usual bed time (HH:MM); lying still between bed time and wake time is treated as sleep') }}</label> <input id="bed_time" name="bed_time" value="{{ settings.bed_time }}" size="6"></p>
+<p>{{ _('With the camera, the rule uses a lying posture; with only the motion sensor, it uses the absence of motion since the wake time (the sensor must have reported continuously).') }}</p>
+<p><label><input type="checkbox" name="bathroom_enabled"{% if settings.bathroom_enabled %} checked{% endif %}> {{ _('Alert when a stay in the bathroom is longer than the set limit') }}</label></p>
+<p><label for="bathroom_source">{{ _('Sensor in the bathroom') }}</label> <select id="bathroom_source" name="bathroom_source"><option value="pir"{% if settings.bathroom_source == 'pir' %} selected{% endif %}>{{ _('Motion sensor (PIR)') }}</option><option value="camera"{% if settings.bathroom_source == 'camera' %} selected{% endif %}>{{ _('Camera') }}</option></select></p>
+<p><label for="bathroom_minutes">{{ _('Limit (5–240 min)') }}</label> <input id="bathroom_minutes" name="bathroom_minutes" value="{{ settings.bathroom_minutes }}" inputmode="numeric" size="5"></p>
+<p>{{ _('Install the chosen sensor in the bathroom only. A stay starts at the first presence there and ends with presence elsewhere (the other sensor or a card scan); with the camera, also after nobody is seen for 2 minutes. A motion sensor cannot tell leaving from lying still, so without other sensors outside the bathroom expect false alarms. The prototype has a single set of sensors, so this rule replaces their use in another room.') }}</p>
+<p>{{ _('A camera in a bathroom is a serious privacy decision: frames are never stored, but only use it with the resident\'s consent.') }}</p>
+<p><label><input type="checkbox" name="catatonia_enabled"{% if settings.catatonia_enabled %} checked{% endif %}> {{ _('Alert when a person stays standing almost motionless') }}</label></p>
+<p><label for="catatonia_minutes">{{ _('For longer than (2–120 min)') }}</label> <input id="catatonia_minutes" name="catatonia_minutes" value="{{ settings.catatonia_minutes }}" inputmode="numeric" size="5"></p>
+<p>{{ _('Only a standing posture counts, with the legs visible to the camera; sitting still (reading, television) does not trigger it. Standing still at a window or counter can; choose a limit that fits the resident.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Medical emergencies (camera)') }}</h2>
+<p><label><input type="checkbox" name="unconscious_enabled"{% if settings.unconscious_enabled %} checked{% endif %}> {{ _('Possible loss of consciousness: a person lies motionless outside sleeping hours or after a fall') }}</label></p>
+<p><label for="unconscious_seconds">{{ _('For longer than (20–600 s)') }}</label> <input id="unconscious_seconds" name="unconscious_seconds" value="{{ settings.unconscious_seconds }}" inputmode="numeric" size="5"></p>
+<p><label><input type="checkbox" name="seizure_enabled"{% if settings.seizure_enabled %} checked{% endif %}> {{ _('Possible epileptic seizure: rhythmic jerking (about 1–2.5 Hz) of a person who is not standing') }}</label></p>
+<p><label for="seizure_seconds">{{ _('For longer than (10–120 s)') }}</label> <input id="seizure_seconds" name="seizure_seconds" value="{{ settings.seizure_seconds }}" inputmode="numeric" size="5"></p>
+<p>{{ _('Uses every camera frame at reduced resolution (more processor time while enabled). Seizures without visible jerking are not detected; shaking an object can look like one.') }}</p>
+<p><label><input type="checkbox" name="stroke_enabled"{% if settings.stroke_enabled %} checked{% endif %}> {{ _('Stroke signs (FAST): facial asymmetry and arm weakness') }}</label></p>
+<p><label for="stroke_seconds">{{ _('Asymmetry lasting longer than (20–600 s)') }}</label> <input id="stroke_seconds" name="stroke_seconds" value="{{ settings.stroke_seconds }}" inputmode="numeric" size="5"></p>
+<p>{{ _('Face: the mouth and eyes are compared with the person\'s own usual face over the first minutes, looking at the camera. Arms: when both arms are raised, one sinking while the other stays up is reported. Unclear speech cannot be checked because the hardware has no microphone.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Behaviour changes') }}</h2>
+<p><label><input type="checkbox" name="agitation_enabled"{% if settings.agitation_enabled %} checked{% endif %}> {{ _('Alert on restlessness during sleeping hours (pacing, repeated getting up)') }}</label></p>
+<p><label for="agitation_minutes">{{ _('Window (10–180 min); alert when there is movement in at least 70% of its minutes') }}</label> <input id="agitation_minutes" name="agitation_minutes" value="{{ settings.agitation_minutes }}" inputmode="numeric" size="5"></p>
+<p>{{ _('Uses the motion sensor and moving people seen by the camera between bed time and wake time, while the alarm is disarmed. It reports a change in behaviour, which can accompany confusion, anxiety or a psychotic episode, but it cannot detect or tell apart any of them. Lights do not flash for it, to avoid distressing the resident at night.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Not implemented') }}</h2>
+<p>{{ _('Psychotic episodes as such: hallucinations, delusions or disorganised thinking have no reliable signal in one camera and one motion sensor; only the restlessness indicator above is offered.') }}</p>
+<p>{{ _('Speech (the S in FAST): no microphone in the hardware.') }}</p></section>
+<section class="app-panel management-forms"><p><input type="submit" value="{{ _('Save care alert settings') }}"></p></section>
+</form>
+{% endblock %}

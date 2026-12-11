@@ -7,5 +7,5 @@
 <ol><li>{{ _('Scan your registered card on the home reader.') }}</li><li>{{ _('Within 60 seconds, choose Sign in. Your browser asks for the sign-in name and password.') }}</li><li>{{ _('Use your caretaker-provided name, such as') }} <strong>card-1</strong>{{ _(', and enter your resident PIN as the password.') }}</li></ol>
 <p><a class="button-link" href="{{ nav_url('console.account') }}">{{ _('Sign in to your console') }}</a></p>
 <p>{{ _('The verified console session lasts up to 15 minutes. Use the same HTTPS address for sign-in and the console when connecting from another device.') }}</p>
-<p>{{ _('You can also') }} <a href="{{ nav_url('login') }}">{{ _('sign in with the browser form') }}</a>.</p><p>{{ _('A caretaker can') }} <a href="{{ nav_url('management.cards') }}">{{ _('register a card and set its PIN') }}</a>{{ _('. Door requests remain blocked until a physical output and safe operating policy are configured.') }}</p></section>
+<p>{{ _('You can also') }} <a href="{{ nav_url('login') }}">{{ _('sign in with the browser form') }}</a>.</p><p>{{ _('A caretaker can') }} <a href="{{ nav_url('management.cards') }}">{{ _('register a card and set its PIN') }}</a>{{ _('. Door requests open only the doors the caretaker configured for the console.') }}</p></section>
 {% endblock %}

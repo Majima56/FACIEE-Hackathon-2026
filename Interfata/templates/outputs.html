@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Doors and lights') }}{% endblock %}
+{% block content %}
+{% set states = {'queued': 'Queued', 'sending': 'Sent, waiting for the Arduino', 'confirmed': 'Confirmed by Arduino', 'unknown': 'Delivery unknown',
+                 'rejected': 'Rejected by device', 'not_sent': 'Not sent', 'timed_out': 'Reply timed out',
+                 'unavailable': 'Not available'} %}
+{% set actions = {'open': 'open', 'on': 'on', 'off': 'off', 'flash': 'flash'} %}
+<header class="page-header"><div><p class="eyebrow">{{ _('ADMINISTRATION') }}</p><h1>{{ _('Doors and lights') }}</h1><p class="intro">{{ _('Door openers and lights driven by Arduino modules: choose the module and the output pin of each one. Nothing is switched until an output is added here and enabled.') }}</p></div><a class="button-link" href="{{ nav_url('management.outputs') }}">{{ _('Refresh') }}</a></header>
+{% if error %}<p class="notice" role="alert"><strong>{{ _(error) }}</strong></p>{% endif %}
+{% if notice %}<p class="notice success" role="status">{{ _(notice) }}</p>{% endif %}
+{% if not live %}<section class="app-panel"><p>{{ _('Outputs need the IoT gateway mode (--iot-device). Settings are saved and apply after the integrated application starts with it.') }}</p></section>{% endif %}
+<section class="app-panel"><h2>{{ _('Safety') }}</h2>
+<p>{{ _('Check the wiring, the voltage and the safe state of every door opener and lamp driver before enabling it; the application does not know what is connected. The Arduino switches only pins on its compiled-in list, all off at power-up, and confirms every command. Commands are never repeated automatically.') }}</p>
+<p>{{ _('Exterior doors open only from the resident console (card and PIN) or by the caretaker. Opening with a card alone or on motion is allowed only for doors marked as interior.') }}</p>
+<p>{{ _('Alert lights flash at {hz} Hz, below the 3 Hz photosensitivity limit.', hz=flash_hz) }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Arduino modules') }}</h2>
+<table summary="{{ _('Arduino modules') }}"><tr><th scope="col">{{ _('Module (IoT device name)') }}</th><th scope="col">{{ _('Connection') }}</th><th scope="col">{{ _('Output pins confirmed by the firmware') }}</th><th scope="col">{{ _('Action') }}</th></tr>
+{% for module in settings.modules %}<tr><th scope="row">{{ module }}</th>
+<td>{{ _('Connected to this application') if live and module in live.attached else _('Not connected') }}</td>
+<td>{% if live and live.pins.get(module) %}{{ live.pins[module]|join(', ') }}{% else %}{{ _('None yet (device check pending or older firmware)') }}{% endif %}</td>
+<td><form action="{{ nav_url('management.outputs') }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="remove_module"><input type="hidden" name="module" value="{{ module }}"><input type="submit" value="{{ _('Remove module') }}"></p></form></td></tr>
+{% else %}<tr><td colspan="4">{{ _('No modules.') }}</td></tr>{% endfor %}</table>
+<form action="{{ nav_url('management.outputs') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="add_module">
+<p><label for="module_name">{{ _('Add a module: its IoT device name (letters, digits, - and _)') }}</label> <input id="module_name" name="module" maxlength="48" size="20"> <input type="submit" value="{{ _('Add module') }}"></p></form>
+<p>{{ _('The module this application was started with is added automatically. Each module needs its own IoT worker; this prototype runs one, so outputs on other modules stay unavailable until more workers are added.') }}</p></section>
+<section class="app-panel management-forms"><h2>{{ _('Outputs') }}</h2>
+<table summary="{{ _('Configured door and light outputs') }}"><tr><th scope="col">{{ _('Name') }}</th><th scope="col">{{ _('Type') }}</th><th scope="col">{{ _('Module and pin') }}</th><th scope="col">{{ _('Triggers') }}</th><th scope="col">{{ _('Last command') }}</th><th scope="col">{{ _('Action') }}</th></tr>
+{% for output in settings.outputs %}{% set status = live.status.get(output.id) if live else None %}<tr>
+<th scope="row">{{ output.name }}{% if not output.enabled %}<br>({{ _('disabled') }}){% endif %}</th>
+<td>{{ _('Door') if output.kind == 'door' else _('Light') }}{% if output.kind == 'door' %}<br>{{ _('Interior') if output.interior else _('Exterior') }}, {{ output.open_ms }} ms{% endif %}</td>
+<td>{{ output.module }}, {{ _('pin') }} {{ output.pin }}</td>
+<td>{% if output.kind == 'door' %}{% if output.console %}{{ _('Console and caretaker') }}<br>{% endif %}{% if output.card %}{{ _('Registered card') }}<br>{% endif %}{% if output.motion %}{{ _('Motion') }}{% endif %}{% else %}{% if output.automatic %}{{ _('Motion lighting') }}<br>{% endif %}{% if output.alert %}{{ _('Alert flashing') }}{% endif %}{% endif %}</td>
+<td>{% if status %}{{ _(states.get(status.state, status.state)) }}{% if status.action %} ({{ _(actions.get(status.action, status.action)) }}){% endif %}<br>{{ _(status.message) }}<br>{{ _('{seconds} s ago', seconds=status.age_seconds) }}{% else %}{{ _('None') }}{% endif %}</td>
+<td><p><a href="{{ nav_url('management.outputs', edit=output.id) }}">{{ _('Edit') }}</a></p>
+{% if output.enabled and live %}{% for test in (['open'] if output.kind == 'door' else ['on', 'off', 'flash']) %}<form action="{{ nav_url('management.outputs') }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="test_output"><input type="hidden" name="id" value="{{ output.id }}"><input type="hidden" name="test" value="{{ test }}"><input type="submit" value="{{ _({'open': 'Test: open', 'on': 'Test: on', 'off': 'Test: off', 'flash': 'Test: flash 10 s'}[test]) }}"></p></form>{% endfor %}{% endif %}
+<form action="{{ nav_url('management.outputs') }}" method="post"><p><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="delete_output"><input type="hidden" name="id" value="{{ output.id }}"><input type="submit" value="{{ _('Delete') }}"></p></form></td></tr>
+{% else %}<tr><td colspan="6">{{ _('No outputs. Every door and light stays a logical state.') }}</td></tr>{% endfor %}</table></section>
+{% set e = editing or {} %}
+<section class="app-panel management-forms"><h2>{{ _('Edit output') if e.id else _('Add output') }}</h2>
+{% if settings.modules %}<form action="{{ nav_url('management.outputs') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="save_output"><input type="hidden" name="id" value="{{ e.id or '' }}">
+<p><label for="output_name">{{ _('Name (for example: Bedroom door, Hall light)') }}</label> <input id="output_name" name="name" value="{{ e.name or '' }}" maxlength="40" size="24"></p>
+<p><label for="output_kind">{{ _('Type') }}</label> <select id="output_kind" name="kind"><option value="door"{% if e.kind == 'door' %} selected{% endif %}>{{ _('Door opener (pulse)') }}</option><option value="light"{% if e.kind == 'light' %} selected{% endif %}>{{ _('Light (on/off)') }}</option></select></p>
+<p><label for="output_module">{{ _('Arduino module') }}</label> <select id="output_module" name="module">{% for module in settings.modules %}<option value="{{ module }}"{% if e.module == module %} selected{% endif %}>{{ module }}</option>{% endfor %}</select></p>
+<p><label for="output_pin">{{ _('Output pin') }}</label> <select id="output_pin" name="pin">{% for pin in pins %}<option value="{{ pin }}"{% if e.pin == pin %} selected{% endif %}>{{ _('D4 (relay module, active-low)') if pin == 4 else 'D' ~ pin }}</option>{% endfor %}</select></p>
+<p><label><input type="checkbox" name="enabled"{% if e.enabled %} checked{% endif %}> {{ _('Enabled (switch this output for real)') }}</label></p>
+<p><strong>{{ _('For doors') }}</strong></p>
+<p><label for="open_ms">{{ _('Opening pulse (500–10000 ms)') }}</label> <input id="open_ms" name="open_ms" value="{{ e.open_ms or 3000 }}" inputmode="numeric" size="6"></p>
+<p><label><input type="checkbox" name="interior"{% if e.interior %} checked{% endif %}> {{ _('Interior door (not an entrance)') }}</label></p>
+<p><label><input type="checkbox" name="console"{% if e.console or not e.id %} checked{% endif %}> {{ _('Open from the resident console and by the caretaker') }}</label></p>
+<p><label><input type="checkbox" name="card"{% if e.card %} checked{% endif %}> {{ _('Open when a registered card is scanned (interior only)') }}</label></p>
+<p><label><input type="checkbox" name="motion"{% if e.motion %} checked{% endif %}> {{ _('Open on motion while the alarm is disarmed (interior only)') }}</label></p>
+<p><strong>{{ _('For lights') }}</strong></p>
+<p><label><input type="checkbox" name="automatic"{% if e.automatic %} checked{% endif %}> {{ _('Follow motion lighting (Automations)') }}</label></p>
+<p><label><input type="checkbox" name="alert"{% if e.alert %} checked{% endif %}> {{ _('Flash for alerts (for residents who cannot hear an alarm)') }}</label></p>
+<p><input type="submit" value="{{ _('Save output') }}">{% if e.id %} <a href="{{ nav_url('management.outputs') }}">{{ _('Cancel editing') }}</a>{% endif %}</p></form>
+{% else %}<p>{{ _('Add a module first.') }}</p>{% endif %}</section>
+<section class="app-panel management-forms"><h2>{{ _('Light alerts') }}</h2>
+<p>{{ _('Lights marked for alert flashing blink when one of the chosen events happens, then return to their previous state.') }}</p>
+<form action="{{ nav_url('management.outputs') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="light_alert">
+<p><label><input type="checkbox" name="enabled"{% if settings.light_alert.enabled %} checked{% endif %}> {{ _('Flash lights for alerts') }}</label></p>
+{% for kind, title in alert_events %}<p><label><input type="checkbox" name="event_{{ kind }}"{% if kind in settings.light_alert.events %} checked{% endif %}> {{ _(title) }}</label></p>
+{% endfor %}<p><label for="flash_seconds">{{ _('Flash for (10–600 s)') }}</label> <input id="flash_seconds" name="seconds" value="{{ settings.light_alert.seconds }}" inputmode="numeric" size="5"></p>
+<p><input type="submit" value="{{ _('Save light alerts') }}"></p></form></section>
+{% endblock %}

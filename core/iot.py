@@ -230,12 +230,16 @@ def probe_cache(device, *, socket_path=DEFAULT_SOCKET, samples=3, pause=time.sle
 
 class IoTWorker(Thread):
     def __init__(self, state, device=DEFAULT_DEVICE, *, socket_path=DEFAULT_SOCKET,
-                 reader_factory=IoTSensors, poll_seconds=.5, retry_seconds=3, management=None, home=None):
+                 reader_factory=IoTSensors, poll_seconds=.5, retry_seconds=3, management=None, home=None,
+                 outputs=None):
         super().__init__(name='iot-reader', daemon=True)
         self.state, self.device, self.socket_path = state, device, socket_path
         self.reader_factory = reader_factory
         self.management = management
         self.home = home
+        self.outputs = outputs
+        if outputs is not None:
+            outputs.attach(device)
         self.poll_seconds, self.retry_seconds = poll_seconds, retry_seconds
         self._stopping = Event()
 
@@ -265,6 +269,8 @@ class IoTWorker(Thread):
                         live_measurements = False
                         if self.management:
                             self.management.reset_session()
+                        if self.outputs:
+                            self.outputs.reset(self.device)
                         if self.home:
                             self.home.reset_inputs()
                     self.state.set_connected(reader.connected)
@@ -287,6 +293,8 @@ class IoTWorker(Thread):
                                                       value='receiving', age_seconds=packet_age)
                         if self.home and (not replayed or event.get('type') == 'boot'):
                             self.home.consume(event, reader.event_age)
+                        if self.outputs and not replayed:
+                            self.outputs.consume(event, self.device)
                         if self.management and not replayed:
                             try:
                                 # Cache recovery restores display values only. A live packet
@@ -302,6 +310,15 @@ class IoTWorker(Thread):
                             except (OSError, RuntimeError, ValueError):
                                 result = {'ok': False, 'delivery': 'unknown'}
                             self.management.delivery(command[1], result)
+                    if self.outputs:
+                        # Output commands are explicit, never retried, and only for this module.
+                        command = self.outputs.next_command(self.device)
+                        if command:
+                            try:
+                                result = reader.send(*command)
+                            except (OSError, RuntimeError, ValueError):
+                                result = {'ok': False, 'delivery': 'unknown'}
+                            self.outputs.delivery(command[1], result)
                     if event is None:
                         if self.home:
                             self.home.tick()
@@ -317,6 +334,8 @@ class IoTWorker(Thread):
                     live_measurements = False
                     if self.management:
                         self.management.reset_session()
+                    if self.outputs:
+                        self.outputs.reset(self.device)
                     if self.home:
                         self.home.reset_inputs()
                         self.home.tick()

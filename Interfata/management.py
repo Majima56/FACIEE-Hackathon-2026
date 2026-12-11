@@ -3,7 +3,9 @@ import sqlite3
 
 from Interfata.localization import translate
 from flask import abort, Blueprint, redirect, render_template, request, Response, url_for, send_file
+from actions.outputs import DEFAULT_PINS, FLASH_HALF_PERIOD_MS, LIGHT_ALERT_EVENTS
 from core.firmware import source_package
+from policies.care import DETECTORS
 from core.notifications import EVENT_IMPORTANCE, EVENT_TITLES, public_settings
 from sensors.gestures import EMERGENCY_CHOICES, GESTURE_LABELS
 from Interfata.system import system_view
@@ -190,6 +192,85 @@ def register_management(app, state, manager, feed=None):
                                events=[(kind, EVENT_TITLES[kind], importance) for kind, importance in EVENT_IMPORTANCE.items()],
                                csrf=manager.config.csrf, error=error,
                                notice=notices.get(request.args.get('notice'))), 400 if error else 200
+
+    @blueprint.route('/manage/care', methods=['GET', 'POST'])
+    def care():
+        error = None
+        if request.method == 'POST':
+            try:
+                if request.form.get('action') != 'care':
+                    raise ValueError('Unknown care action')
+                manager.save_care(request.form)
+            except ValueError as exc:
+                error = str(exc)
+            except sqlite3.Error:
+                return Response(translate('Management storage unavailable. No success is confirmed.'), status=503)
+            else:
+                return redirect_notice('management.care', 'saved')
+        try:
+            settings = manager.care_settings()
+        except sqlite3.Error:
+            return Response(translate('Management storage unavailable.'), status=503)
+        if error:
+            settings = dict(settings, **{k: v for k, v in request.form.items() if k in settings})
+            for detector in DETECTORS:
+                settings[f'{detector}_enabled'] = request.form.get(f'{detector}_enabled') == 'on'
+        home = manager.home
+        status = home.care_status() if home is not None else None
+        capabilities = dict(home.vision_capabilities) if home is not None else {'face': False, 'rhythm': False}
+        notice = 'Care alert settings saved. They apply immediately.' if request.args.get('notice') == 'saved' else None
+        return render_template('care.html', settings=settings, status=status, capabilities=capabilities,
+                               detectors=DETECTORS, csrf=manager.config.csrf, error=error,
+                               notice=notice), 400 if error else 200
+
+    @blueprint.route('/manage/outputs', methods=['GET', 'POST'])
+    def outputs():
+        error = None
+        if request.method == 'POST':
+            action = request.form.get('action')
+            try:
+                if action == 'add_module':
+                    manager.add_module(request.form.get('module'))
+                elif action == 'remove_module':
+                    manager.remove_module(request.form.get('module'))
+                elif action == 'save_output':
+                    manager.save_output(request.form)
+                elif action == 'delete_output':
+                    manager.delete_output(request.form.get('id'))
+                elif action == 'light_alert':
+                    manager.save_light_alert(request.form)
+                elif action == 'test_output':
+                    manager.test_output(request.form.get('id'), request.form.get('test'))
+                else:
+                    raise ValueError('Unknown output action')
+            except ValueError as exc:
+                error = str(exc)
+            except sqlite3.Error:
+                return Response(translate('Management storage unavailable. No success is confirmed.'), status=503)
+            else:
+                return redirect_notice('management.outputs', 'test' if action == 'test_output' else 'saved')
+        controller = manager.outputs
+        try:
+            live = controller.snapshot() if controller is not None else None
+            settings = live['settings'] if live else manager.output_settings()
+        except (sqlite3.Error, ValueError):
+            return Response(translate('Management storage unavailable.'), status=503)
+        editing = next((o for o in settings['outputs'] if o['id'] == request.args.get('edit')), None)
+        if error and request.form.get('action') == 'save_output':
+            # Re-display the submitted output so the caretaker can correct it.
+            editing = {key: request.form.get(key) for key in ('id', 'name', 'kind', 'module', 'pin', 'open_ms')}
+            editing.update({flag: request.form.get(flag) == 'on'
+                            for flag in ('enabled', 'interior', 'console', 'card', 'motion', 'automatic', 'alert')})
+            try:
+                editing['pin'] = int(editing['pin'])
+            except (TypeError, ValueError):
+                editing['pin'] = None
+        notices = {'saved': 'Output settings saved. They apply immediately.',
+                   'test': 'Test command queued. Refresh to see whether the Arduino confirmed it.'}
+        return render_template('outputs.html', settings=settings, live=live, editing=editing,
+                               pins=DEFAULT_PINS, alert_events=[(kind, EVENT_TITLES.get(kind, kind)) for kind in LIGHT_ALERT_EVENTS],
+                               flash_hz='{:g}'.format(1000 / (2 * FLASH_HALF_PERIOD_MS)), csrf=manager.config.csrf,
+                               error=error, notice=notices.get(request.args.get('notice'))), 400 if error else 200
 
     @blueprint.get('/manage/vision')
     def vision():

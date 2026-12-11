@@ -48,7 +48,7 @@
 {% if not basic or (not management.can_enroll and not management.enrollment_active) %}
 <p class="notice" data-enrollment-hint{% if management.can_enroll or management.enrollment_active %} hidden{% endif %}>{{ _('Enrollment needs fresh telemetry and confirmed reader-arming support.') }} <a href="{{ nav_url('system') }}">{{ _('Check the system connection') }}</a> {{ _('before scanning a new card.') }}</p>
 {% endif %}
-<p>{{ _('Roles:') }} <strong>{{ _('Caretaker') }}</strong> {{ _('and') }} <strong>{{ _('Resident') }}</strong>{{ _('. Card UIDs can be copied; roles identify an enrollment and do not replace the caretaker password. No door/relay action or browser login is triggered by a scan.') }}</p>
+<p>{{ _('Roles:') }} <strong>{{ _('Caretaker') }}</strong> {{ _('and') }} <strong>{{ _('Resident') }}</strong>{{ _('. Card UIDs can be copied; roles identify an enrollment and do not replace the caretaker password. A scan never signs anyone in; it opens only interior doors marked for card opening under Doors and lights.') }}</p>
 <p data-enrollment-status data-phase="{{ management.enrollment_phase or '' }}" role="status">{{ _(management.enrollment_message) }}</p>
 {% if not basic or management.enrolled_card_id is not none %}
 <p><a class="button-link" data-enrollment-card href="{{ nav_url('management.cards', card=management.enrolled_card_id) }}{% if management.enrolled_card_id is not none %}#card-{{ management.enrolled_card_id }}{% endif %}"{% if management.enrolled_card_id is none %} hidden{% endif %}>{{ _('Open enrolled card settings') }}</a></p>

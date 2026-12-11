@@ -142,7 +142,8 @@ def create_app(state=None, *, management=None, history=None, protect=True, allow
         entries = [('index', 'Overview'), ('management.vision', 'Video and AI'), ('system', 'System'), ('history_page', 'History'),
                    ('management.index', 'Device'), ('management.sensors', 'Sensors'),
                    ('management.cards', 'RFID cards'), ('management.security', 'Household'),
-                   ('management.automation', 'Automations'), ('management.notifications', 'Notifications'),
+                   ('management.automation', 'Automations'), ('management.care', 'Care alerts'),
+                   ('management.outputs', 'Doors and lights'), ('management.notifications', 'Notifications'),
                    ('console.start', 'Resident console')]
         if protect and not (demo_open and local_connection()):
             if identity is None:

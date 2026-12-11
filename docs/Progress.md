@@ -852,3 +852,35 @@ that directory passed with the workstation interpreter (temporary bytecode cache
 removed). The `hearth-rc1-current` link, the older copies, private configuration
 and the running process were not changed; switching requires stopping the server
 first. Not yet run with `py-ml` on the Pi.
+
+## Care alerts, light alerts and door/light outputs — 2026-12-11
+
+User request: caretaker alerts selectable in the interface (falls, routine
+deviations, loss of consciousness, psychosis, seizures, FAST stroke signs), light
+alerts for residents with hearing impairments, and automatic doors with module and
+pin selection, extended to lights. Decisions D50/D51.
+
+Implemented (workstation): firmware `OUT`/`PULSE` with a pin allowlist and `INFO`
+`outputs`; `actions/outputs.py`; IoT worker routing; dispatcher actuator; door
+triggers; 1 Hz light alerts; `ai/behaviour.py`, `ai/motion.py`, `policies/care.py`;
+`--face-model` (default `<models-dir>/face/face_landmarker.task`, skipped if
+missing); pages `/manage/care` and `/manage/outputs` (Dillo-compatible forms);
+notification titles; Romanian translations; console/security/automation texts now
+depend on whether outputs are configured. Psychotic episodes are not detected as
+such; an optional night restlessness indicator is offered instead. The FAST speech
+check was abandoned (no microphone). See D50.
+
+Verification: 209 tests passed with the UI venv (new `tests/test_care.py`,
+`tests/test_care_web.py`; `tests/test_motion.py` skipped there for lack of numpy and
+passed with system Python 3 + numpy); `tests.test_firmware` host simulation passed;
+AVR compile with dummy `Secrets.h`: 23,594 B flash, 5,606 B globals. The synthetic
+rhythm test showed frame-difference energy peaks at twice the movement frequency;
+the band and the reported frequency were corrected.
+
+Not verified: firmware upload and any pin behaviour on the Mega; relay/door/lamp
+wiring and safe states; MediaPipe face landmarker and CPU load on the Pi; thresholds
+of every care rule with real people; Dillo rendering of the two new pages. The Pi
+copy lives in `~/Hackathon/Hearth-Berry/` with its models in `models/` there, while
+`main.py` defaults to `~/Hackathon/2026/models`: start with `--models-dir`
+pointing to the Hearth-Berry models directory. To use outputs, upload the new
+firmware, run a device check (INFO), then add the module's outputs on the page.
